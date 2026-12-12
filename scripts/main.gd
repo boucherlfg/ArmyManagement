@@ -12,6 +12,7 @@ var battle_started := false
 var battle_over := false
 
 func _ready() -> void:
+	y_sort_enabled = true  # soldiers nearer the bottom of the screen draw in front
 	var size := get_viewport_rect().size
 	var centre_x := size.x / 2.0
 

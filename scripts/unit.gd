@@ -25,6 +25,7 @@ const FACTION_COLORS := {
 # faction colour, so one sprite serves every front.
 const SPRITES := {
 	"militia": {
+		"legs": "res://assets/militia/legs.png",
 		"clothes": "res://assets/militia/clothes.png",
 		"body": "res://assets/militia/body.png",
 		"weapon": "res://assets/militia/spear.png",
@@ -49,7 +50,8 @@ var _target: Unit
 var _retarget_in := 0.0
 var _cooldown := 0.0
 var _windup := -1.0     # >= 0 while swinging
-var _lunge := 0.0       # 0..1 visual spear thrust
+var _lunge := 0.0       # 0..1 visual attack lunge
+var _swing_dir := Vector2.DOWN  # direction of the current attack
 var _hurt_flash := 0.0
 var _time := 0.0
 var _was_fighting := false
@@ -59,7 +61,6 @@ var _clothes: Sprite2D
 var _weapon: Sprite2D
 
 const ACCEL := 220.0
-const TURN_SPEED := 8.0
 const WINDUP_TIME := 0.3
 
 func setup(p_faction: Faction, p_type: String = "militia") -> void:
@@ -80,28 +81,40 @@ func _build_sprites() -> void:
 	_visuals.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # keep pixel art crisp
 	add_child(_visuals)
 
-	# Weapon sits behind the body so the hands overlap its shaft.
+	# Layers, back to front. All are 16x24 front-view images with the feet on
+	# the bottom edge; the unit's position is where it stands.
+	_add_layer(paths["legs"])
+
+	# The spear is held in the right hand, so it goes behind the hand/body layer.
 	_weapon = Sprite2D.new()
 	_weapon.texture = load(paths["weapon"])
 	_weapon.centered = false
+	_weapon.offset = Vector2(-1.5, -14.0)   # pivot at the grip
+	_weapon.position = Vector2(13.0, -29.0) # the right hand
 	_weapon.scale = Vector2.ONE * SPRITE_SCALE
 	_visuals.add_child(_weapon)
 
-	_clothes = Sprite2D.new()
-	_clothes.texture = load(paths["clothes"])
-	_clothes.scale = Vector2.ONE * SPRITE_SCALE
+	_clothes = _add_layer(paths["clothes"])
 	_clothes.modulate = FACTION_COLORS[faction]  # faction colouring
-	_visuals.add_child(_clothes)
-
-	var body := Sprite2D.new()
-	body.texture = load(paths["body"])
-	body.scale = Vector2.ONE * SPRITE_SCALE
-	_visuals.add_child(body)
+	_add_layer(paths["body"])
 	_update_visuals()
 
+func _add_layer(path: String) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = load(path)
+	sprite.offset = Vector2(0, -12)  # feet at the node's origin
+	sprite.scale = Vector2.ONE * SPRITE_SCALE
+	_visuals.add_child(sprite)
+	return sprite
+
 func _update_visuals() -> void:
-	# Spear thrusts forward during an attack.
-	_weapon.position = Vector2(-2.0 + _lunge * 9.0, -3.0)
+	# Little hop while walking.
+	var bob := 0.0
+	if _velocity.length() > 8.0:
+		bob = -absf(sin(_time * 11.0 + _phase)) * 2.5
+	# Lunge toward the target and point the spear at it.
+	_visuals.position = _swing_dir * _lunge * 7.0 + Vector2(0, bob)
+	_weapon.rotation = lerp_angle(0.0, _swing_dir.angle() + PI / 2.0, _lunge)
 	# Brief white flash when hit.
 	_visuals.modulate = Color(1.8, 1.8, 1.8) if _hurt_flash > 0.0 else Color.WHITE
 
@@ -112,8 +125,6 @@ func _process(delta: float) -> void:
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	_lunge = maxf(0.0, _lunge - delta * 5.0)
 	_update_visuals()
-	if health < TYPES[unit_type]["health"]:
-		queue_redraw()  # keeps the (unrotated) health bar upright as the unit turns
 	if not army or not army.fighting or not army.enemy:
 		return
 
@@ -140,8 +151,6 @@ func _process(delta: float) -> void:
 	var dist := to_target.length()
 	var dir := to_target / maxf(dist, 0.001)
 
-	# Face the target smoothly.
-	rotation = lerp_angle(rotation, dir.angle(), minf(1.0, TURN_SPEED * delta))
 
 	# Swing in progress: strike lands when the wind-up finishes.
 	if _windup >= 0.0:
@@ -154,6 +163,7 @@ func _process(delta: float) -> void:
 		_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
 		if _cooldown <= 0.0:
 			_windup = WINDUP_TIME * randf_range(0.8, 1.3)
+			_swing_dir = dir
 	else:
 		# Advance with a slight weaving so the line isn't a rigid march.
 		var weave := dir.rotated(sin(_time * 2.3 + _phase) * 0.18)
@@ -197,15 +207,15 @@ func take_damage(amount: int, from_dir: Vector2 = Vector2.ZERO) -> void:
 	else:
 		queue_redraw()
 
-# The unit is drawn facing +x; rotate the node to change its facing.
-# Only the shadow and health bar are drawn here; the soldier itself is sprites.
+# Only the ground shadow and health bar are drawn here; the soldier is sprites.
 func _draw() -> void:
 	var r: float = TYPES[unit_type]["radius"]
-	draw_circle(Vector2(1, 2), r * 0.9, Color(0, 0, 0, 0.22))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.25))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var max_hp: int = TYPES[unit_type]["health"]
 	if health < max_hp:
-		# Drawn unrotated, above the unit.
-		draw_set_transform(Vector2.ZERO, -rotation)
 		var w := r * 2.0
-		draw_rect(Rect2(-r, -r - 9, w, 4), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(-r, -r - 9, w * float(health) / max_hp, 4), Color("5fd35f"))
+		var top := -SPRITE_SCALE * 24.0 - 8.0
+		draw_rect(Rect2(-r, top, w, 4), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(-r, top, w * float(health) / max_hp, 4), Color("5fd35f"))

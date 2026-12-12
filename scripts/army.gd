@@ -8,6 +8,9 @@ var units: Array[Unit] = []
 var enemy: Army
 var fighting := false
 
+func _init() -> void:
+	y_sort_enabled = true  # units lower on screen draw in front
+
 # Places the army's front-centre at this node's position, facing `facing`,
 # with ranks stretching out behind it.
 func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_type: String, ranks: int, files: int, spacing: float) -> void:
@@ -18,7 +21,6 @@ func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_type: String
 			var offset := side * (file - (files - 1) / 2.0) * spacing - facing * rank * spacing
 			var unit := Unit.new()
 			unit.position = offset
-			unit.rotation = facing.angle()
 			unit.army = self
 			add_child(unit)
 			unit.setup(faction, unit_type)
