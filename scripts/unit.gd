@@ -56,6 +56,11 @@ var _hurt_flash := 0.0
 var _time := 0.0
 var _was_fighting := false
 
+var selected := false
+var has_order := false       # walking to a player-given destination
+var _order_pos := Vector2.ZERO
+var _order_timeout := 0.0    # gives up if blocked, so units never get stuck forever
+
 var _visuals: Node2D
 var _clothes: Sprite2D
 var _weapon: Sprite2D
@@ -118,6 +123,37 @@ func _update_visuals() -> void:
 	# Brief white flash when hit.
 	_visuals.modulate = Color(1.8, 1.8, 1.8) if _hurt_flash > 0.0 else Color.WHITE
 
+func set_selected(value: bool) -> void:
+	if selected != value:
+		selected = value
+		queue_redraw()
+
+# Where the soldier's body is on screen (used for click / box selection).
+func body_center() -> Vector2:
+	return global_position + Vector2(0, -22)
+
+# Walk to a world position. Overrides fighting until the unit arrives.
+func order_move(dest: Vector2) -> void:
+	has_order = true
+	_order_pos = dest
+	_windup = -1.0
+	_target = null
+	var stats: Dictionary = TYPES[unit_type]
+	_order_timeout = global_position.distance_to(dest) / (stats["speed"] * 0.7) + 3.0
+
+func _follow_order(delta: float) -> void:
+	var stats: Dictionary = TYPES[unit_type]
+	var to := _order_pos - global_position
+	var dist := to.length()
+	_order_timeout -= delta
+	if dist < 8.0 or _order_timeout <= 0.0:
+		has_order = false
+		return
+	var speed: float = stats["speed"] * _speed_mul * minf(1.0, dist / 30.0 + 0.2)
+	_velocity = _velocity.move_toward(to / dist * speed, ACCEL * delta)
+	_velocity += _separation() * 240.0 * delta
+	position += _velocity * delta
+
 func _process(delta: float) -> void:
 	if not alive:
 		return
@@ -125,7 +161,14 @@ func _process(delta: float) -> void:
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	_lunge = maxf(0.0, _lunge - delta * 5.0)
 	_update_visuals()
+	if has_order:
+		_follow_order(delta)
+		return
 	if not army or not army.fighting or not army.enemy:
+		# Idle: just settle any leftover momentum.
+		if _velocity != Vector2.ZERO:
+			_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
+			position += _velocity * delta
 		return
 
 	var stats: Dictionary = TYPES[unit_type]
@@ -202,6 +245,7 @@ func take_damage(amount: int, from_dir: Vector2 = Vector2.ZERO) -> void:
 	_velocity += from_dir * 70.0  # small knockback
 	if health <= 0:
 		alive = false
+		selected = false
 		army.on_unit_died(self)
 		queue_free()
 	else:
@@ -212,6 +256,8 @@ func _draw() -> void:
 	var r: float = TYPES[unit_type]["radius"]
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.25))
+	if selected:
+		draw_arc(Vector2.ZERO, r + 5.0, 0.0, TAU, 32, Color("8dff8d"), 3.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var max_hp: int = TYPES[unit_type]["health"]
 	if health < max_hp:

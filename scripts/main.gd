@@ -11,6 +11,8 @@ var message: Label
 var battle_started := false
 var battle_over := false
 
+const HELP_TEXT := "Click / Ctrl+click / drag to select. Right-click to move.\nPress Space to start the battle"
+
 func _ready() -> void:
 	y_sort_enabled = true  # soldiers nearer the bottom of the screen draw in front
 	var size := get_viewport_rect().size
@@ -24,17 +26,21 @@ func _ready() -> void:
 	player_army.defeated.connect(_on_defeated)
 	computer_army.defeated.connect(_on_defeated)
 
+	var selection := Selection.new()
+	selection.army = player_army
+	add_child(selection)
+
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	message = Label.new()
 	message.position = Vector2(0, 12)
-	message.size = Vector2(size.x, 40)
+	message.size = Vector2(size.x, 80)
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.add_theme_font_size_override("font_size", 28)
 	message.add_theme_color_override("font_outline_color", Color.BLACK)
 	message.add_theme_constant_override("outline_size", 6)
 	layer.add_child(message)
-	message.text = "Click or press Space to start the battle"
+	message.text = HELP_TEXT
 
 func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2) -> Army:
 	var army := Army.new()
@@ -45,13 +51,13 @@ func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing
 	return army
 
 func _unhandled_input(event: InputEvent) -> void:
-	var pressed: bool = (event is InputEventMouseButton and event.pressed) \
-		or (event is InputEventKey and event.pressed and not event.echo)
-	if not pressed:
-		return
 	if battle_over:
-		get_tree().reload_current_scene()
-	elif not battle_started:
+		var again: bool = (event is InputEventKey and event.pressed and not event.echo) \
+			or (event is InputEventMouseButton and event.pressed)
+		if again:
+			get_tree().reload_current_scene()
+	elif not battle_started and event is InputEventKey and event.pressed and not event.echo \
+			and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
 		battle_started = true
 		player_army.fighting = true
 		computer_army.fighting = true
