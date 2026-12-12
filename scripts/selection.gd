@@ -18,6 +18,7 @@ var allowed_area := Rect2()
 var _selected: Array[Unit] = []
 var _dragging := false
 var mode := Mode.SELECT
+var can_move := true   # false once the battle starts: units can no longer be ordered around
 var _drag_start := Vector2.ZERO
 var _drag_now := Vector2.ZERO
 var _markers: Array = []   # [{pos, age}] move-order feedback
@@ -115,6 +116,8 @@ func _live_selection() -> Array[Unit]:
 	return live
 
 func _issue_move(dest: Vector2) -> void:
+	if not can_move:
+		return
 	var units := _live_selection()
 	if units.is_empty():
 		return
