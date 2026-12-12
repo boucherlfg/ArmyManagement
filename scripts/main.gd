@@ -10,6 +10,8 @@ var computer_army: Army
 var message: Label
 var battle_started := false
 var battle_over := false
+var money := 0
+var money_label: Label
 
 const HELP_TEXT := "Click / Ctrl+click / drag to select. Right-click to move.\nPress Space to start the battle"
 
@@ -26,6 +28,9 @@ func _ready() -> void:
 	player_army.defeated.connect(_on_defeated)
 	computer_army.defeated.connect(_on_defeated)
 
+	# The player earns $1 for every enemy unit killed.
+	computer_army.unit_died.connect(_on_enemy_unit_died)
+
 	var selection := Selection.new()
 	selection.army = player_army
 	add_child(selection)
@@ -40,6 +45,15 @@ func _ready() -> void:
 	message.add_theme_color_override("font_outline_color", Color.BLACK)
 	message.add_theme_constant_override("outline_size", 6)
 	layer.add_child(message)
+
+	money_label = Label.new()
+	money_label.position = Vector2(16, 12)
+	money_label.add_theme_font_size_override("font_size", 28)
+	money_label.add_theme_color_override("font_color", Color("ffe066"))
+	money_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	money_label.add_theme_constant_override("outline_size", 6)
+	layer.add_child(money_label)
+	_update_money_label()
 	message.text = HELP_TEXT
 
 func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2) -> Army:
@@ -62,6 +76,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		player_army.fighting = true
 		computer_army.fighting = true
 		message.text = "Battle!"
+
+func _on_enemy_unit_died(_unit: Unit) -> void:
+	money += 1
+	_update_money_label()
+
+func _update_money_label() -> void:
+	money_label.text = "$%d" % money
 
 func _on_defeated(army: Army) -> void:
 	battle_over = true

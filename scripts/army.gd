@@ -2,6 +2,7 @@ class_name Army
 extends Node2D
 
 signal defeated(army: Army)
+signal unit_died(unit: Unit)
 
 var faction: Unit.Faction = Unit.Faction.PLAYER
 var units: Array[Unit] = []
@@ -44,6 +45,7 @@ func alive_count() -> int:
 
 func on_unit_died(unit: Unit) -> void:
 	units.erase(unit)
+	unit_died.emit(unit)
 	if units.is_empty():
 		fighting = false
 		defeated.emit(self)
