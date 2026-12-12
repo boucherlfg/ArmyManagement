@@ -9,9 +9,9 @@ extends Node2D
 
 const CLICK_RADIUS := 22.0
 const DRAG_THRESHOLD := 6.0
-const EDGE_MARGIN := 24.0
-
 var army: Army
+## Area the player may send units to (set by Main: the player's half of the field).
+var allowed_area := Rect2()
 var _selected: Array[Unit] = []
 var _dragging := false
 var _drag_start := Vector2.ZERO
@@ -108,12 +108,12 @@ func _issue_move(dest: Vector2) -> void:
 	for u in units:
 		centre += u.global_position
 	centre /= units.size()
-	var bounds := get_viewport_rect().grow(-EDGE_MARGIN)
+	var bounds := allowed_area
 	for u in units:
 		var target := dest + (u.global_position - centre)
-		target = target.clamp(bounds.position, bounds.end)
+		target = target.clamp(bounds.position, bounds.end)  # never past the enemy's half
 		u.order_move(target)
-	_markers.append({"pos": dest, "age": 0.0})
+	_markers.append({"pos": dest.clamp(bounds.position, bounds.end), "age": 0.0})
 
 func _process(delta: float) -> void:
 	if _markers.is_empty():

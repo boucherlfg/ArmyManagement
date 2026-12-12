@@ -33,6 +33,7 @@ func _ready() -> void:
 
 	var selection := Selection.new()
 	selection.army = player_army
+	selection.allowed_area = _player_half()
 	add_child(selection)
 
 	var layer := CanvasLayer.new()
@@ -55,6 +56,12 @@ func _ready() -> void:
 	layer.add_child(money_label)
 	_update_money_label()
 	message.text = HELP_TEXT
+
+# The bottom half of the field; the player can't send units beyond the midline.
+func _player_half() -> Rect2:
+	var size := get_viewport_rect().size
+	var margin := 24.0
+	return Rect2(margin, size.y / 2.0, size.x - margin * 2.0, size.y / 2.0 - margin)
 
 func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2) -> Army:
 	var army := Army.new()
@@ -93,3 +100,9 @@ func _on_defeated(army: Army) -> void:
 
 func _draw() -> void:
 	draw_rect(get_viewport_rect(), PLAIN_COLOR)
+	# Faint dashed midline marking the edge of the player's half.
+	var size := get_viewport_rect().size
+	var x := 0.0
+	while x < size.x:
+		draw_line(Vector2(x, size.y / 2.0), Vector2(x + 14.0, size.y / 2.0), Color(1, 1, 1, 0.35), 2.0)
+		x += 28.0
