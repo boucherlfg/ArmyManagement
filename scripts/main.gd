@@ -14,12 +14,14 @@ var can_restart := false  # short delay so a mashed tap doesn't skip the result
 var money := 0
 var money_label: Label
 
-const HELP_TOUCH := "Tap or drag to select. Tap the ground to move.\nThen press Start battle"
-const HELP_MOUSE := "Click / Ctrl+click / drag to select. Right-click to move.\nPress Space to start the battle"
+const HELP_TOUCH := "Tap or drag to select. Use Multiselect to pick several,\nMove to send them somewhere. Then Start battle"
+const HELP_MOUSE := "Click / drag to select (Ctrl adds). Right-click to move.\nOr use the buttons below. Space starts the battle"
 const BUTTON_BAR_HEIGHT := 90.0  # bottom strip reserved for the on-screen buttons
 
 var selection: Selection
 var start_button: Button
+var multi_button: Button
+var move_button: Button
 
 func _ready() -> void:
 	y_sort_enabled = true  # soldiers nearer the bottom of the screen draw in front
@@ -71,8 +73,12 @@ func _ready() -> void:
 	bar.size = Vector2(size.x - 32.0, 62.0)
 	bar.add_theme_constant_override("separation", 10)
 	layer.add_child(bar)
-	_add_button(bar, "Select all", selection.select_all)
-	_add_button(bar, "Clear", selection.clear_selection)
+	multi_button = _add_button(bar, "Multiselect", Callable())
+	move_button = _add_button(bar, "Move", Callable())
+	multi_button.toggle_mode = true
+	move_button.toggle_mode = true
+	multi_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MULTI, on, move_button))
+	move_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MOVE, on, multi_button))
 	start_button = _add_button(bar, "Start battle", _start_battle)
 
 # The bottom half of the field; the player can't send units beyond the midline.
@@ -88,7 +94,8 @@ func _add_button(parent: Control, text: String, callback: Callable) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = Vector2(0, 62)
 	button.add_theme_font_size_override("font_size", 22)
-	button.pressed.connect(callback)
+	if callback.is_valid():
+		button.pressed.connect(callback)
 	parent.add_child(button)
 	return button
 
@@ -111,6 +118,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not battle_started and event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
 		_start_battle()
+
+# Multiselect / Move buttons act as click modes. Pressing the active one again
+# goes back to plain selecting.
+func _set_click_mode(new_mode: Selection.Mode, on: bool, other: Button) -> void:
+	if on:
+		other.set_pressed_no_signal(false)
+		selection.mode = new_mode
+	else:
+		selection.mode = Selection.Mode.SELECT
 
 func _start_battle() -> void:
 	if battle_started or battle_over:

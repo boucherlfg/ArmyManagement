@@ -1,15 +1,14 @@
 class_name Selection
 extends Node2D
-## RTS-style control of the player's army:
-##   left click        select one unit
-##   Ctrl/Cmd + click  add / remove a unit from the selection
-##   left drag         box select (hold Ctrl/Cmd to add to the selection)
-##   Ctrl/Cmd + A      select every unit
-##   right click       move the selected units there (formation shape is kept)
-## Touch screens (no right click / Ctrl key):
-##   tap a unit        add it to / remove it from the selection
-##   drag              box select (replaces the selection)
-##   tap empty ground  move the selected units there
+## RTS-style control of the player's army. What a click/tap does depends on the mode:
+##   SELECT (default)  click a unit to select it, drag a box to select several,
+##                     click empty ground to deselect (Ctrl/Cmd adds to selection)
+##   MULTI             click units to add / remove them, drag a box to add to the selection
+##   MOVE              click anywhere to send the selected units there
+## On desktop, right click always moves and Ctrl/Cmd + A selects everyone.
+## Moving keeps the squad's formation shape.
+
+enum Mode { SELECT, MULTI, MOVE }
 
 const CLICK_RADIUS := 28.0
 const DRAG_THRESHOLD := 6.0
@@ -18,7 +17,7 @@ var army: Army
 var allowed_area := Rect2()
 var _selected: Array[Unit] = []
 var _dragging := false
-var _touch := false      # current press came from a finger, not a mouse
+var mode := Mode.SELECT
 var _drag_start := Vector2.ZERO
 var _drag_now := Vector2.ZERO
 var _markers: Array = []   # [{pos, age}] move-order feedback
@@ -35,7 +34,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				_touch = event.device == InputEvent.DEVICE_ID_EMULATION
 				_dragging = true
 				_drag_start = get_global_mouse_position()
 				_drag_now = _drag_start
@@ -59,35 +57,34 @@ func select_all() -> void:
 func clear_selection() -> void:
 	_set_selection([])
 
+func _unit_at(point: Vector2) -> Unit:
+	var best: Unit = null
+	var best_d := CLICK_RADIUS
+	for u in army.units:
+		var d := u.body_center().distance_to(point)
+		if d < best_d:
+			best_d = d
+			best = u
+	return best
+
 func _finish_drag(end: Vector2) -> void:
+	if mode == Mode.MOVE:
+		_issue_move(end)
+		return
+	var add := mode == Mode.MULTI or _additive()
 	var picked: Array[Unit] = []
-	var add := _additive()
 	if _drag_start.distance_to(end) < DRAG_THRESHOLD:
-		if _touch:
-			add = true  # no Ctrl key on a phone: taps toggle units instead
-		# Plain click: pick the closest soldier under the cursor.
-		var best: Unit = null
-		var best_d := CLICK_RADIUS
-		for u in army.units:
-			var d := u.body_center().distance_to(end)
-			if d < best_d:
-				best_d = d
-				best = u
-		if best != null:
-			if add and _selected.has(best):
-				var rest := _selected.duplicate()
-				rest.erase(best)
-				_set_selection(rest)   # ctrl-click toggles off
-				return
-			picked.append(best)
-		elif _touch:
-			_issue_move(end)           # tap on empty ground moves the selection
+		var best := _unit_at(end)
+		if best == null:
+			if not add:
+				_set_selection([])     # click on empty ground deselects
 			return
-		elif not add:
-			_set_selection([])         # click on empty ground deselects
+		if add and _selected.has(best):
+			var rest := _selected.duplicate()
+			rest.erase(best)
+			_set_selection(rest)       # clicking a selected unit again removes it
 			return
-		else:
-			return
+		picked.append(best)
 	else:
 		var rect := Rect2(_drag_start, end - _drag_start).abs()
 		for u in army.units:
@@ -159,7 +156,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if _dragging and _drag_start.distance_to(_drag_now) >= DRAG_THRESHOLD:
+	if _dragging and mode != Mode.MOVE and _drag_start.distance_to(_drag_now) >= DRAG_THRESHOLD:
 		var rect := Rect2(_drag_start, _drag_now - _drag_start).abs()
 		draw_rect(rect, Color(0.55, 1.0, 0.55, 0.15))
 		draw_rect(rect, Color(0.55, 1.0, 0.55, 0.9), false, 1.5)
