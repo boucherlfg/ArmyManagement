@@ -23,6 +23,7 @@ func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_type: String
 			var unit := Unit.new()
 			unit.position = offset
 			unit.army = self
+			unit.slot = offset
 			add_child(unit)
 			unit.setup(faction, unit_type)
 			units.append(unit)

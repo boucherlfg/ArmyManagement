@@ -57,6 +57,7 @@ var _time := 0.0
 var _was_fighting := false
 
 var selected := false
+var slot := Vector2.ZERO     # place in the army's original formation (used to re-form it)
 var has_order := false       # walking to a player-given destination
 var _order_pos := Vector2.ZERO
 var _order_timeout := 0.0    # gives up if blocked, so units never get stuck forever

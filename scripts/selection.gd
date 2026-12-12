@@ -103,17 +103,34 @@ func _issue_move(dest: Vector2) -> void:
 	var units := _live_selection()
 	if units.is_empty():
 		return
-	# Keep the group's shape: everyone moves by the same offset from its centre.
+	# Lay the group out by each unit's formation slot (not where it happens to
+	# stand now), so a squashed squad re-forms its original shape.
 	var centre := Vector2.ZERO
 	for u in units:
-		centre += u.global_position
+		centre += u.slot
 	centre /= units.size()
-	var bounds := allowed_area
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
 	for u in units:
-		var target := dest + (u.global_position - centre)
-		target = target.clamp(bounds.position, bounds.end)  # never past the enemy's half
-		u.order_move(target)
-	_markers.append({"pos": dest.clamp(bounds.position, bounds.end), "age": 0.0})
+		lo = lo.min(u.slot - centre)
+		hi = hi.max(u.slot - centre)
+	# Shift the whole group (never individual units) so it fits in the allowed
+	# area, i.e. it can't cross into the enemy's half. If it is larger than the
+	# area, it is centred on it.
+	var bounds := allowed_area
+	dest = Vector2(_fit_axis(dest.x, lo.x, hi.x, bounds.position.x, bounds.end.x),
+			_fit_axis(dest.y, lo.y, hi.y, bounds.position.y, bounds.end.y))
+	for u in units:
+		u.order_move(dest + (u.slot - centre))
+	_markers.append({"pos": dest, "age": 0.0})
+
+# Clamp a group's centre so [centre+lo, centre+hi] stays inside [min_v, max_v].
+func _fit_axis(c: float, lo: float, hi: float, min_v: float, max_v: float) -> float:
+	var low := min_v - lo
+	var high := max_v - hi
+	if low > high:
+		return (low + high) / 2.0
+	return clampf(c, low, high)
 
 func _process(delta: float) -> void:
 	if _markers.is_empty():
