@@ -44,7 +44,7 @@ func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing
 	return army
 
 func _unhandled_input(event: InputEvent) -> void:
-	var pressed := (event is InputEventMouseButton and event.pressed) \
+	var pressed: bool = (event is InputEventMouseButton and event.pressed) \
 		or (event is InputEventKey and event.pressed and not event.echo)
 	if not pressed:
 		return
