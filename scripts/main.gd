@@ -16,6 +16,7 @@ var money_label: Label
 
 const HELP_TOUCH := "Tap or drag to select. Use Multiselect to pick several,\nMove to send them somewhere. Then Start battle"
 const HELP_MOUSE := "Click / drag to select (Ctrl adds). Right-click to move.\nOr use the buttons below. Space starts the battle"
+const FORMATION_PATH := "user://formation.json"  # persists between runs (browser storage on the web)
 const BUTTON_BAR_HEIGHT := 90.0  # bottom strip reserved for the on-screen buttons
 
 var selection: Selection
@@ -35,6 +36,8 @@ func _ready() -> void:
 	computer_army.enemy = player_army
 	player_army.defeated.connect(_on_defeated)
 	computer_army.defeated.connect(_on_defeated)
+
+	_load_formation()
 
 	# The player earns $1 for every enemy unit killed.
 	computer_army.unit_died.connect(_on_enemy_unit_died)
@@ -80,6 +83,31 @@ func _ready() -> void:
 	multi_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MULTI, on, move_button))
 	move_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MOVE, on, multi_button))
 	start_button = _add_button(bar, "Start battle", _start_battle)
+
+# Saves where each of the player's soldiers is standing.
+func _save_formation() -> void:
+	var points: Array = []
+	for u in player_army.units:
+		points.append([u.global_position.x, u.global_position.y])
+	var file := FileAccess.open(FORMATION_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(points))
+
+# Puts the soldiers back where they stood when the last battle started.
+func _load_formation() -> void:
+	if not FileAccess.file_exists(FORMATION_PATH):
+		return
+	var points: Variant = JSON.parse_string(FileAccess.get_file_as_string(FORMATION_PATH))
+	if not (points is Array) or points.size() != player_army.units.size():
+		return  # missing, damaged, or from a different army size: use the default
+	var area := _player_half()
+	for i in points.size():
+		var p: Variant = points[i]
+		if not (p is Array) or p.size() != 2:
+			return
+	for i in points.size():
+		var p: Array = points[i]
+		player_army.units[i].global_position = Vector2(p[0], p[1]).clamp(area.position, area.end)
 
 # The bottom half of the field; the player can't send units beyond the midline.
 func _player_half() -> Rect2:
@@ -132,6 +160,7 @@ func _start_battle() -> void:
 	if battle_started or battle_over:
 		return
 	battle_started = true
+	_save_formation()  # remember the formation the player went into battle with
 	player_army.fighting = true
 	computer_army.fighting = true
 	message.text = "Battle!"
