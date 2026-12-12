@@ -1,8 +1,9 @@
 extends Node2D
 
 const PLAIN_COLOR := Color("7fae5a")
-const RANKS := 4
 const FILES := 10
+const START_MONEY := 40
+const ENEMY_COUNT := 40  # the first fight is deliberately lopsided
 const SPACING := 42.0
 
 var player_army: Army
@@ -11,7 +12,10 @@ var message: Label
 var battle_started := false
 var battle_over := false
 var can_restart := false  # short delay so a mashed tap doesn't skip the result
-var money := 0
+var money := START_MONEY
+var deployed := false     # shop finished and the player's troops are on the field
+var bar: HBoxContainer
+var shop: Shop
 var money_label: Label
 
 const HELP_TOUCH := "Tap or drag to select. Use Multiselect to pick several,\nMove to send them somewhere. Then Start battle"
@@ -30,14 +34,16 @@ func _ready() -> void:
 	var centre_x := size.x / 2.0
 
 	# Player army at the bottom, facing up. Computer army at the top, facing down.
-	player_army = _make_army("PlayerArmy", Unit.Faction.PLAYER, Vector2(centre_x, size.y / 2.0 + 90.0), Vector2.UP)
-	computer_army = _make_army("ComputerArmy", Unit.Faction.COMPUTER, Vector2(centre_x, size.y / 2.0 - 90.0), Vector2.DOWN)
+	# The player's army starts empty: it is bought in the shop first.
+	var enemy_types: Array = []
+	enemy_types.resize(ENEMY_COUNT)
+	enemy_types.fill("militia")
+	player_army = _make_army("PlayerArmy", Unit.Faction.PLAYER, Vector2(centre_x, size.y / 2.0 + 90.0), Vector2.UP, [])
+	computer_army = _make_army("ComputerArmy", Unit.Faction.COMPUTER, Vector2(centre_x, size.y / 2.0 - 90.0), Vector2.DOWN, enemy_types)
 	player_army.enemy = computer_army
 	computer_army.enemy = player_army
 	player_army.defeated.connect(_on_defeated)
 	computer_army.defeated.connect(_on_defeated)
-
-	_load_formation()
 
 	# The player earns $1 for every enemy unit killed.
 	computer_army.unit_died.connect(_on_enemy_unit_died)
@@ -67,10 +73,10 @@ func _ready() -> void:
 	money_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(money_label)
 	_update_money_label()
-	message.text = HELP_TOUCH if DisplayServer.is_touchscreen_available() else HELP_MOUSE
+	message.text = "Spend your money on troops. You will face %d enemy soldiers!" % ENEMY_COUNT
 
 	# On-screen buttons so everything is playable on a phone.
-	var bar := HBoxContainer.new()
+	bar = HBoxContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE  # taps between buttons fall through
 	bar.position = Vector2(16, size.y - BUTTON_BAR_HEIGHT + 14.0)
 	bar.size = Vector2(size.x - 32.0, 62.0)
@@ -83,6 +89,30 @@ func _ready() -> void:
 	multi_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MULTI, on, move_button))
 	move_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MOVE, on, multi_button))
 	start_button = _add_button(bar, "Start battle", _start_battle)
+	bar.visible = false  # shown once the troops are deployed
+
+	shop = Shop.new()
+	shop.setup(money)
+	shop.deployed.connect(_on_shop_deployed)
+	var centre := CenterContainer.new()
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	centre.add_child(shop)
+	layer.add_child(centre)
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _on_shop_deployed(purchases: Dictionary) -> void:
+	var types: Array = []
+	for type_id: String in purchases:
+		for i in purchases[type_id]:
+			types.append(type_id)
+		money -= purchases[type_id] * Unit.TYPES[type_id]["cost"]
+	_update_money_label()
+	player_army.spawn_formation(Unit.Faction.PLAYER, Vector2.UP, types, FILES, SPACING)
+	_load_formation()  # same-sized army as last time: put it back where it stood
+	shop.get_parent().queue_free()
+	bar.visible = true
+	deployed = true
+	message.text = HELP_TOUCH if DisplayServer.is_touchscreen_available() else HELP_MOUSE
 
 # Saves where each of the player's soldiers is standing.
 func _save_formation() -> void:
@@ -127,12 +157,12 @@ func _add_button(parent: Control, text: String, callback: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
-func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2) -> Army:
+func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2, types: Array) -> Army:
 	var army := Army.new()
 	army.name = army_name
 	army.position = front
 	add_child(army)
-	army.spawn_formation(faction, facing, "militia", RANKS, FILES, SPACING)
+	army.spawn_formation(faction, facing, types, FILES, SPACING)
 	return army
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -143,7 +173,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			or (event is InputEventMouseButton and event.pressed)
 		if again:
 			get_tree().reload_current_scene()
-	elif not battle_started and event is InputEventKey and event.pressed and not event.echo \
+	elif deployed and not battle_started and event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
 		_start_battle()
 
@@ -157,7 +187,7 @@ func _set_click_mode(new_mode: Selection.Mode, on: bool, other: Button) -> void:
 		selection.mode = Selection.Mode.SELECT
 
 func _start_battle() -> void:
-	if battle_started or battle_over:
+	if not deployed or battle_started or battle_over:
 		return
 	battle_started = true
 	# The move phase is over: stop any marching soldiers where they stand and

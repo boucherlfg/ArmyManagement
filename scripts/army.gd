@@ -13,20 +13,24 @@ func _init() -> void:
 	y_sort_enabled = true  # units lower on screen draw in front
 
 # Places the army's front-centre at this node's position, facing `facing`,
-# with ranks stretching out behind it.
-func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_type: String, ranks: int, files: int, spacing: float) -> void:
+# with ranks stretching out behind it. `unit_types` lists one entry per soldier;
+# a partly filled last rank is centred.
+func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array, files: int, spacing: float) -> void:
 	faction = p_faction
 	var side := facing.orthogonal()
-	for rank in ranks:
-		for file in files:
-			var offset := side * (file - (files - 1) / 2.0) * spacing - facing * rank * spacing
-			var unit := Unit.new()
-			unit.position = offset
-			unit.army = self
-			unit.slot = offset
-			add_child(unit)
-			unit.setup(faction, unit_type)
-			units.append(unit)
+	var count := unit_types.size()
+	for i in count:
+		var rank := floori(float(i) / files)
+		var file := i % files
+		var in_rank := mini(files, count - rank * files)
+		var offset := side * (file - (in_rank - 1) / 2.0) * spacing - facing * rank * spacing
+		var unit := Unit.new()
+		unit.position = offset
+		unit.army = self
+		unit.slot = offset
+		add_child(unit)
+		unit.setup(faction, unit_types[i])
+		units.append(unit)
 
 # Closest living unit to a world-space point.
 func nearest_to(world_pos: Vector2) -> Unit:
