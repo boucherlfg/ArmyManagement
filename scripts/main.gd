@@ -7,6 +7,9 @@ const SPACING := 42.0
 
 var player_army: Army
 var computer_army: Army
+var message: Label
+var battle_started := false
+var battle_over := false
 
 func _ready() -> void:
 	var size := get_viewport_rect().size
@@ -15,6 +18,22 @@ func _ready() -> void:
 	# Player army at the bottom, facing up. Computer army at the top, facing down.
 	player_army = _make_army("PlayerArmy", Unit.Faction.PLAYER, Vector2(centre_x, size.y / 2.0 + 90.0), Vector2.UP)
 	computer_army = _make_army("ComputerArmy", Unit.Faction.COMPUTER, Vector2(centre_x, size.y / 2.0 - 90.0), Vector2.DOWN)
+	player_army.enemy = computer_army
+	computer_army.enemy = player_army
+	player_army.defeated.connect(_on_defeated)
+	computer_army.defeated.connect(_on_defeated)
+
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	message = Label.new()
+	message.position = Vector2(0, 12)
+	message.size = Vector2(size.x, 40)
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.add_theme_font_size_override("font_size", 28)
+	message.add_theme_color_override("font_outline_color", Color.BLACK)
+	message.add_theme_constant_override("outline_size", 6)
+	layer.add_child(message)
+	message.text = "Click or press Space to start the battle"
 
 func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2) -> Army:
 	var army := Army.new()
@@ -23,6 +42,26 @@ func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing
 	add_child(army)
 	army.spawn_formation(faction, facing, "militia", RANKS, FILES, SPACING)
 	return army
+
+func _unhandled_input(event: InputEvent) -> void:
+	var pressed := (event is InputEventMouseButton and event.pressed) \
+		or (event is InputEventKey and event.pressed and not event.echo)
+	if not pressed:
+		return
+	if battle_over:
+		get_tree().reload_current_scene()
+	elif not battle_started:
+		battle_started = true
+		player_army.fighting = true
+		computer_army.fighting = true
+		message.text = "Battle!"
+
+func _on_defeated(army: Army) -> void:
+	battle_over = true
+	player_army.fighting = false
+	computer_army.fighting = false
+	var won := army == computer_army
+	message.text = ("Victory! " if won else "Defeat! ") + "Click or press any key to restart"
 
 func _draw() -> void:
 	draw_rect(get_viewport_rect(), PLAIN_COLOR)
