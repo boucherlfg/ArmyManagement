@@ -163,6 +163,7 @@ func _start_battle() -> void:
 	# The move phase is over: stop any marching soldiers where they stand and
 	# lock out further orders.
 	selection.can_move = false
+	selection.clear_selection()
 	for u in player_army.units:
 		u.has_order = false
 	if selection.mode == Selection.Mode.MOVE:
