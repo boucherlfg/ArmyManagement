@@ -21,6 +21,17 @@ const FACTION_COLORS := {
 	Faction.COMPUTER: Color("c9483f"),
 }
 
+# Sprite layers per unit type. "clothes" is grayscale and gets tinted with the
+# faction colour, so one sprite serves every front.
+const SPRITES := {
+	"militia": {
+		"clothes": "res://assets/militia/clothes.png",
+		"body": "res://assets/militia/body.png",
+		"weapon": "res://assets/militia/spear.png",
+	},
+}
+const SPRITE_SCALE := 2.0
+
 var faction: Faction = Faction.PLAYER
 var unit_type: String = "militia"
 var health: int = 10
@@ -43,6 +54,10 @@ var _hurt_flash := 0.0
 var _time := 0.0
 var _was_fighting := false
 
+var _visuals: Node2D
+var _clothes: Sprite2D
+var _weapon: Sprite2D
+
 const ACCEL := 220.0
 const TURN_SPEED := 8.0
 const WINDUP_TIME := 0.3
@@ -56,16 +71,49 @@ func setup(p_faction: Faction, p_type: String = "militia") -> void:
 	_phase = randf() * TAU
 	_react_delay = randf_range(0.0, 1.2)
 	_cooldown = randf() * TYPES[p_type]["attack_cooldown"]
+	_build_sprites()
 	queue_redraw()
+
+func _build_sprites() -> void:
+	var paths: Dictionary = SPRITES[unit_type]
+	_visuals = Node2D.new()
+	_visuals.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # keep pixel art crisp
+	add_child(_visuals)
+
+	# Weapon sits behind the body so the hands overlap its shaft.
+	_weapon = Sprite2D.new()
+	_weapon.texture = load(paths["weapon"])
+	_weapon.centered = false
+	_weapon.scale = Vector2.ONE * SPRITE_SCALE
+	_visuals.add_child(_weapon)
+
+	_clothes = Sprite2D.new()
+	_clothes.texture = load(paths["clothes"])
+	_clothes.scale = Vector2.ONE * SPRITE_SCALE
+	_clothes.modulate = FACTION_COLORS[faction]  # faction colouring
+	_visuals.add_child(_clothes)
+
+	var body := Sprite2D.new()
+	body.texture = load(paths["body"])
+	body.scale = Vector2.ONE * SPRITE_SCALE
+	_visuals.add_child(body)
+	_update_visuals()
+
+func _update_visuals() -> void:
+	# Spear thrusts forward during an attack.
+	_weapon.position = Vector2(-2.0 + _lunge * 9.0, -3.0)
+	# Brief white flash when hit.
+	_visuals.modulate = Color(1.8, 1.8, 1.8) if _hurt_flash > 0.0 else Color.WHITE
 
 func _process(delta: float) -> void:
 	if not alive:
 		return
 	_time += delta
-	if _hurt_flash > 0.0 or _lunge > 0.0:
-		_hurt_flash = maxf(0.0, _hurt_flash - delta)
-		_lunge = maxf(0.0, _lunge - delta * 5.0)
-		queue_redraw()
+	_hurt_flash = maxf(0.0, _hurt_flash - delta)
+	_lunge = maxf(0.0, _lunge - delta * 5.0)
+	_update_visuals()
+	if health < TYPES[unit_type]["health"]:
+		queue_redraw()  # keeps the (unrotated) health bar upright as the unit turns
 	if not army or not army.fighting or not army.enemy:
 		return
 
@@ -150,20 +198,13 @@ func take_damage(amount: int, from_dir: Vector2 = Vector2.ZERO) -> void:
 		queue_redraw()
 
 # The unit is drawn facing +x; rotate the node to change its facing.
+# Only the shadow and health bar are drawn here; the soldier itself is sprites.
 func _draw() -> void:
 	var r: float = TYPES[unit_type]["radius"]
-	var col: Color = FACTION_COLORS[faction]
-	if _hurt_flash > 0.0:
-		col = col.lightened(0.6)
-	draw_circle(Vector2.ZERO, r, col)
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 24, col.darkened(0.5), 2.0)
-	# Spear showing which way the unit faces.
-	var tip := r + 10.0 + _lunge * 9.0
-	draw_line(Vector2(0, 0), Vector2(tip, 0), Color("4a3520"), 3.0)
-	draw_circle(Vector2(tip, 0), 3.0, Color("d9d9d9"))
-	# Health bar (drawn unrotated, above the unit).
+	draw_circle(Vector2(1, 2), r * 0.9, Color(0, 0, 0, 0.22))
 	var max_hp: int = TYPES[unit_type]["health"]
 	if health < max_hp:
+		# Drawn unrotated, above the unit.
 		draw_set_transform(Vector2.ZERO, -rotation)
 		var w := r * 2.0
 		draw_rect(Rect2(-r, -r - 9, w, 4), Color(0, 0, 0, 0.6))
