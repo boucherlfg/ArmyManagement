@@ -10,10 +10,16 @@ var computer_army: Army
 var message: Label
 var battle_started := false
 var battle_over := false
+var can_restart := false  # short delay so a mashed tap doesn't skip the result
 var money := 0
 var money_label: Label
 
-const HELP_TEXT := "Click / Ctrl+click / drag to select. Right-click to move.\nPress Space to start the battle"
+const HELP_TOUCH := "Tap or drag to select. Tap the ground to move.\nThen press Start battle"
+const HELP_MOUSE := "Click / Ctrl+click / drag to select. Right-click to move.\nPress Space to start the battle"
+const BUTTON_BAR_HEIGHT := 90.0  # bottom strip reserved for the on-screen buttons
+
+var selection: Selection
+var start_button: Button
 
 func _ready() -> void:
 	y_sort_enabled = true  # soldiers nearer the bottom of the screen draw in front
@@ -31,7 +37,7 @@ func _ready() -> void:
 	# The player earns $1 for every enemy unit killed.
 	computer_army.unit_died.connect(_on_enemy_unit_died)
 
-	var selection := Selection.new()
+	selection = Selection.new()
 	selection.army = player_army
 	selection.allowed_area = _player_half()
 	add_child(selection)
@@ -39,10 +45,11 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	message = Label.new()
-	message.position = Vector2(0, 12)
-	message.size = Vector2(size.x, 80)
+	message.position = Vector2(0, 56)
+	message.size = Vector2(size.x, 100)
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message.add_theme_font_size_override("font_size", 28)
+	message.add_theme_font_size_override("font_size", 24)
 	message.add_theme_color_override("font_outline_color", Color.BLACK)
 	message.add_theme_constant_override("outline_size", 6)
 	layer.add_child(message)
@@ -55,13 +62,35 @@ func _ready() -> void:
 	money_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(money_label)
 	_update_money_label()
-	message.text = HELP_TEXT
+	message.text = HELP_TOUCH if DisplayServer.is_touchscreen_available() else HELP_MOUSE
+
+	# On-screen buttons so everything is playable on a phone.
+	var bar := HBoxContainer.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE  # taps between buttons fall through
+	bar.position = Vector2(16, size.y - BUTTON_BAR_HEIGHT + 14.0)
+	bar.size = Vector2(size.x - 32.0, 62.0)
+	bar.add_theme_constant_override("separation", 10)
+	layer.add_child(bar)
+	_add_button(bar, "Select all", selection.select_all)
+	_add_button(bar, "Clear", selection.clear_selection)
+	start_button = _add_button(bar, "Start battle", _start_battle)
 
 # The bottom half of the field; the player can't send units beyond the midline.
 func _player_half() -> Rect2:
 	var size := get_viewport_rect().size
 	var margin := 24.0
-	return Rect2(margin, size.y / 2.0, size.x - margin * 2.0, size.y / 2.0 - margin)
+	return Rect2(margin, size.y / 2.0, size.x - margin * 2.0, size.y / 2.0 - BUTTON_BAR_HEIGHT)
+
+func _add_button(parent: Control, text: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE  # so Space/Enter don't "press" a focused button
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, 62)
+	button.add_theme_font_size_override("font_size", 22)
+	button.pressed.connect(callback)
+	parent.add_child(button)
+	return button
 
 func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2) -> Army:
 	var army := Army.new()
@@ -73,16 +102,24 @@ func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing
 
 func _unhandled_input(event: InputEvent) -> void:
 	if battle_over:
+		if not can_restart:
+			return
 		var again: bool = (event is InputEventKey and event.pressed and not event.echo) \
 			or (event is InputEventMouseButton and event.pressed)
 		if again:
 			get_tree().reload_current_scene()
 	elif not battle_started and event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
-		battle_started = true
-		player_army.fighting = true
-		computer_army.fighting = true
-		message.text = "Battle!"
+		_start_battle()
+
+func _start_battle() -> void:
+	if battle_started or battle_over:
+		return
+	battle_started = true
+	player_army.fighting = true
+	computer_army.fighting = true
+	message.text = "Battle!"
+	start_button.disabled = true
 
 func _on_enemy_unit_died(_unit: Unit) -> void:
 	money += 1
@@ -93,10 +130,11 @@ func _update_money_label() -> void:
 
 func _on_defeated(army: Army) -> void:
 	battle_over = true
+	get_tree().create_timer(1.2).timeout.connect(func(): can_restart = true)
 	player_army.fighting = false
 	computer_army.fighting = false
 	var won := army == computer_army
-	message.text = ("Victory! " if won else "Defeat! ") + "Click or press any key to restart"
+	message.text = ("Victory! " if won else "Defeat! ") + "Tap, click or press a key to restart"
 
 func _draw() -> void:
 	draw_rect(get_viewport_rect(), PLAIN_COLOR)

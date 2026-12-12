@@ -6,14 +6,19 @@ extends Node2D
 ##   left drag         box select (hold Ctrl/Cmd to add to the selection)
 ##   Ctrl/Cmd + A      select every unit
 ##   right click       move the selected units there (formation shape is kept)
+## Touch screens (no right click / Ctrl key):
+##   tap a unit        add it to / remove it from the selection
+##   drag              box select (replaces the selection)
+##   tap empty ground  move the selected units there
 
-const CLICK_RADIUS := 22.0
+const CLICK_RADIUS := 28.0
 const DRAG_THRESHOLD := 6.0
 var army: Army
 ## Area the player may send units to (set by Main: the player's half of the field).
 var allowed_area := Rect2()
 var _selected: Array[Unit] = []
 var _dragging := false
+var _touch := false      # current press came from a finger, not a mouse
 var _drag_start := Vector2.ZERO
 var _drag_now := Vector2.ZERO
 var _markers: Array = []   # [{pos, age}] move-order feedback
@@ -30,6 +35,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
+				_touch = event.device == InputEvent.DEVICE_ID_EMULATION
 				_dragging = true
 				_drag_start = get_global_mouse_position()
 				_drag_now = _drag_start
@@ -47,9 +53,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_selection(army.units.duplicate())
 		get_viewport().set_input_as_handled()
 
+func select_all() -> void:
+	_set_selection(army.units.duplicate())
+
+func clear_selection() -> void:
+	_set_selection([])
+
 func _finish_drag(end: Vector2) -> void:
 	var picked: Array[Unit] = []
+	var add := _additive()
 	if _drag_start.distance_to(end) < DRAG_THRESHOLD:
+		if _touch:
+			add = true  # no Ctrl key on a phone: taps toggle units instead
 		# Plain click: pick the closest soldier under the cursor.
 		var best: Unit = null
 		var best_d := CLICK_RADIUS
@@ -59,13 +74,16 @@ func _finish_drag(end: Vector2) -> void:
 				best_d = d
 				best = u
 		if best != null:
-			if _additive() and _selected.has(best):
+			if add and _selected.has(best):
 				var rest := _selected.duplicate()
 				rest.erase(best)
 				_set_selection(rest)   # ctrl-click toggles off
 				return
 			picked.append(best)
-		elif not _additive():
+		elif _touch:
+			_issue_move(end)           # tap on empty ground moves the selection
+			return
+		elif not add:
 			_set_selection([])         # click on empty ground deselects
 			return
 		else:
@@ -75,7 +93,7 @@ func _finish_drag(end: Vector2) -> void:
 		for u in army.units:
 			if rect.has_point(u.body_center()):
 				picked.append(u)
-	if _additive():
+	if add:
 		for u in _selected:
 			if not picked.has(u):
 				picked.append(u)
