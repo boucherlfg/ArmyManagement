@@ -264,7 +264,7 @@ func _process(delta: float) -> void:
 			_strike(stats)
 		var max_turn: float = stats.get("turn_rate", 2.2) * delta
 		_heading += clampf(angle_difference(_heading, dir.angle()), -max_turn, max_turn)
-		var gallop := Vector2.from_angle(_heading) * stats["speed"] * _speed_mul
+		var gallop: Vector2 = Vector2.from_angle(_heading) * stats["speed"] * _speed_mul
 		_velocity = _velocity.move_toward(gallop, accel * delta)
 	# Swing in progress: strike lands when the wind-up finishes.
 	elif _windup >= 0.0:
