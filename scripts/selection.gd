@@ -12,6 +12,7 @@ enum Mode { SELECT, MULTI, MOVE }
 
 const CLICK_RADIUS := 28.0
 const DRAG_THRESHOLD := 6.0
+const FORMATION_SPACING := 42.0
 var army: Army
 ## Area the player may send units to (set by Main: the player's half of the field).
 var allowed_area := Rect2()
@@ -139,17 +140,13 @@ func _issue_move(dest: Vector2) -> void:
 	var units := _live_selection()
 	if units.is_empty():
 		return
-	# Lay the group out by each unit's formation slot (not where it happens to
-	# stand now), so a squashed squad re-forms its original shape.
-	var centre := Vector2.ZERO
-	for u in units:
-		centre += u.slot
-	centre /= units.size()
+	# The selected units form a fresh, compact rectangle of their own.
+	var offsets := _rectangle_offsets(units)
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for u in units:
-		lo = lo.min(u.slot - centre)
-		hi = hi.max(u.slot - centre)
+		lo = lo.min(offsets[u])
+		hi = hi.max(offsets[u])
 	# Shift the whole group (never individual units) so it fits in the allowed
 	# area, i.e. it can't cross into the enemy's half. If it is larger than the
 	# area, it is centred on it.
@@ -157,8 +154,34 @@ func _issue_move(dest: Vector2) -> void:
 	dest = Vector2(_fit_axis(dest.x, lo.x, hi.x, bounds.position.x, bounds.end.x),
 			_fit_axis(dest.y, lo.y, hi.y, bounds.position.y, bounds.end.y))
 	for u in units:
-		u.order_move(dest + (u.slot - centre))
+		u.order_move(dest + offsets[u])
 	_markers.append({"pos": dest, "age": 0.0})
+
+# Arranges `units` into a rectangle roughly twice as wide as it is deep, centred
+# on (0, 0). Front-line types (militia) take the front rows and ranged units the
+# back; within that, units keep their current left-to-right / front-to-back
+# order so they don't cross over each other on the way.
+func _rectangle_offsets(units: Array[Unit]) -> Dictionary:
+	var count := units.size()
+	var cols := clampi(ceili(sqrt(count * 2.0)), 1, count)
+	var rows := ceili(float(count) / cols)
+	var type_order := Unit.TYPES.keys()
+	var ordered := units.duplicate()
+	ordered.sort_custom(func(a: Unit, b: Unit) -> bool:
+		var ta := type_order.find(a.unit_type)
+		var tb := type_order.find(b.unit_type)
+		if ta != tb:
+			return ta < tb
+		return a.global_position.y < b.global_position.y)
+	var offsets := {}
+	for r in rows:
+		var row: Array = ordered.slice(r * cols, mini((r + 1) * cols, count))
+		row.sort_custom(func(a: Unit, b: Unit) -> bool: return a.global_position.x < b.global_position.x)
+		for c in row.size():
+			offsets[row[c]] = Vector2(
+				(c - (row.size() - 1) / 2.0) * FORMATION_SPACING,
+				(r - (rows - 1) / 2.0) * FORMATION_SPACING)
+	return offsets
 
 # Clamp a group's centre so [centre+lo, centre+hi] stays inside [min_v, max_v].
 func _fit_axis(c: float, lo: float, hi: float, min_v: float, max_v: float) -> float:
