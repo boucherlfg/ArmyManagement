@@ -23,7 +23,7 @@ const TYPES := {
 		"radius": 14.0,
 		"speed": 55.0,
 		"reach": 230.0,        # shoots from far away
-		"attack_cooldown": 1.3,
+		"attack_cooldown": 0.8,
 		"ranged": true,
 	},
 }
