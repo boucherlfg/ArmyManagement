@@ -64,17 +64,28 @@ sp.save(OUT + "spear.png")
 # Archer: reuses the militia legs and clothes layers; own hooded head + bow.
 # ---------------------------------------------------------------------------
 OUT_A = "assets/archer/"
+# body: bare head (face) and hands. The hood is its own tintable layer on top.
 ab = Image.new("RGBA", (16, 24), T)
 d = ImageDraw.Draw(ab)
-HOOD, HOOD_D = (74, 112, 62, 255), (46, 76, 40, 255)
-d.ellipse((4, 0, 11, 7), fill=HOOD, outline=HOOD_D)            # hood
-d.rectangle((6, 3, 9, 6), fill=SKIN)                           # face opening
+d.ellipse((4, 0, 11, 7), fill=SKIN, outline=SKIN_D)            # head
 d.point([(6, 4), (9, 4)], fill=DARK)                           # eyes
 d.point([(7, 6), (8, 6)], fill=SKIN_D)                         # mouth
-d.line((5, 7, 10, 7), fill=HOOD_D)                             # hood collar
 d.rectangle((0, 9, 1, 10), fill=SKIN, outline=SKIN_D)          # left hand
 d.rectangle((14, 9, 15, 10), fill=SKIN, outline=SKIN_D)        # right hand
 ab.save(OUT_A + "body.png")
+
+# hood: grayscale (tinted per faction at runtime), with a face-shaped opening
+hd = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(hd)
+d.ellipse((4, 0, 11, 7), fill=BASE, outline=OUTLINE)
+d.rectangle((6, 3, 9, 6), fill=T)                              # face opening (cleared)
+d.rectangle((6, 3, 9, 6), fill=(0, 0, 0, 0))
+for x in range(6, 10):                                         # punch the opening out
+    for y in range(3, 7):
+        hd.putpixel((x, y), T)
+d.line((5, 7, 10, 7), fill=SHADE)                              # hood collar
+d.line((5, 1, 10, 1), fill=LIGHT)                              # highlight
+hd.save(OUT_A + "hood.png")
 
 # bow, vertical, held at its middle (grip at y=12)
 bw = Image.new("RGBA", (5, 24), T)

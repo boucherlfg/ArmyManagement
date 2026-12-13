@@ -47,6 +47,7 @@ const SPRITES := {
 		"legs": "res://assets/militia/legs.png",
 		"clothes": "res://assets/militia/clothes.png",
 		"body": "res://assets/archer/body.png",
+		"hood": "res://assets/archer/hood.png",   # optional extra tinted layer, drawn over the face
 		"weapon": "res://assets/archer/bow.png",
 		"weapon_pivot": Vector2(-2.5, -12.0),
 	},
@@ -123,6 +124,9 @@ func _build_sprites() -> void:
 	_clothes = _add_layer(paths["clothes"])
 	_clothes.modulate = FACTION_COLORS[faction]  # faction colouring
 	_add_layer(paths["body"])
+	if paths.has("hood"):
+		var hood := _add_layer(paths["hood"])
+		hood.modulate = FACTION_COLORS[faction].darkened(0.1)
 	_update_visuals()
 
 func _add_layer(path: String) -> Sprite2D:
