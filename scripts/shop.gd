@@ -1,14 +1,15 @@
 class_name Shop
 extends PanelContainer
-## The pre-battle shop: spend money on units, then press Deploy.
-## Emits `deployed` with {unit_type: count}.
+## The pre-battle shop: press a unit's button to buy one, then press Deploy.
+## Emits `deployed` with {unit_type: count}, and `changed` after every purchase.
 
 signal deployed(purchases: Dictionary)
+signal changed(purchases: Dictionary)
 
 var money := 0
 var existing := 0                 # soldiers already in the army from earlier fights
-var counts: Dictionary = {}       # unit type -> how many bought
-var _rows: Dictionary = {}        # unit type -> {count, plus, minus}
+var counts: Dictionary = {}       # unit type -> how many bought this visit
+var _rows: Dictionary = {}        # unit type -> {button, count}
 var _money_label: Label
 var _deploy_button: Button
 
@@ -43,26 +44,24 @@ func setup(p_money: int, p_existing: int = 0) -> void:
 		row.add_theme_constant_override("separation", 12)
 		box.add_child(row)
 
-		var name_label := _label(stats["name"], 26, Color.WHITE)
-		name_label.custom_minimum_size = Vector2(150, 0)
-		row.add_child(name_label)
-		var price := _label("$%d" % stats["cost"], 26, Color("ffe066"))
-		price.custom_minimum_size = Vector2(60, 0)
-		row.add_child(price)
+		# One button per unit type: each press buys one.
+		var buy := Button.new()
+		buy.text = "Buy %s  ($%d)" % [stats["name"], stats["cost"]]
+		buy.focus_mode = Control.FOCUS_NONE
+		buy.custom_minimum_size = Vector2(300, 56)
+		buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buy.add_theme_font_size_override("font_size", 26)
+		buy.pressed.connect(func(): _buy(type_id))
+		row.add_child(buy)
 
-		var minus := _button("-")
-		minus.pressed.connect(func(): _change(type_id, -1))
-		row.add_child(minus)
-		var count_label := _label("0", 28, Color.WHITE)
-		count_label.custom_minimum_size = Vector2(50, 0)
-		count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var count_label := _label("", 26, Color.WHITE)
+		count_label.custom_minimum_size = Vector2(70, 0)
 		row.add_child(count_label)
-		var plus := _button("+")
-		plus.pressed.connect(func(): _change(type_id, 1))
-		row.add_child(plus)
-		_rows[type_id] = {"count": count_label, "plus": plus, "minus": minus}
+		_rows[type_id] = {"button": buy, "count": count_label}
 
-	_deploy_button = _button("Deploy troops")
+	_deploy_button = Button.new()
+	_deploy_button.text = "Deploy troops"
+	_deploy_button.focus_mode = Control.FOCUS_NONE
 	_deploy_button.custom_minimum_size = Vector2(0, 64)
 	_deploy_button.add_theme_font_size_override("font_size", 26)
 	_deploy_button.pressed.connect(func(): deployed.emit(counts.duplicate()))
@@ -75,12 +74,12 @@ func spent() -> int:
 		total += counts[type_id] * Unit.TYPES[type_id]["cost"]
 	return total
 
-func _change(type_id: String, delta: int) -> void:
-	var cost: int = Unit.TYPES[type_id]["cost"]
-	if delta > 0 and spent() + cost > money:
+func _buy(type_id: String) -> void:
+	if spent() + Unit.TYPES[type_id]["cost"] > money:
 		return
-	counts[type_id] = maxi(0, counts[type_id] + delta)
+	counts[type_id] += 1
 	_refresh()
+	changed.emit(counts.duplicate())
 
 func _refresh() -> void:
 	var left := money - spent()
@@ -89,9 +88,8 @@ func _refresh() -> void:
 	for type_id: String in counts:
 		total_units += counts[type_id]
 		var row: Dictionary = _rows[type_id]
-		row["count"].text = str(counts[type_id])
-		row["plus"].disabled = left < Unit.TYPES[type_id]["cost"]
-		row["minus"].disabled = counts[type_id] == 0
+		row["count"].text = "x %d" % counts[type_id]
+		row["button"].disabled = left < Unit.TYPES[type_id]["cost"]
 	_deploy_button.disabled = total_units + existing == 0
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -100,11 +98,3 @@ func _label(text: String, size: int, color: Color) -> Label:
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	return label
-
-func _button(text: String) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(64, 52)
-	button.add_theme_font_size_override("font_size", 28)
-	return button

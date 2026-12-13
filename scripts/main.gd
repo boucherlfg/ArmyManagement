@@ -22,6 +22,7 @@ const ZOOM_STEP := 1.12
 var camera: Camera2D
 var _panning := false
 var money_label: Label
+var roster_label: Label
 
 const HELP_TOUCH := "Tap or drag to select. Use Multiselect to pick several,\nMove to send them somewhere. Then Start battle"
 const HELP_MOUSE := "Click / drag to select (Ctrl adds). Right-click to move.\nOr use the buttons below. Space starts the battle"
@@ -80,6 +81,15 @@ func _ready() -> void:
 	money_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	money_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(money_label)
+
+	# The armies the player owns, under the money.
+	roster_label = Label.new()
+	roster_label.position = Vector2(16, 50)
+	roster_label.add_theme_font_size_override("font_size", 22)
+	roster_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	roster_label.add_theme_constant_override("outline_size", 5)
+	layer.add_child(roster_label)
+	player_army.unit_died.connect(func(_u): _update_roster_label())
 	_update_money_label()
 	message.text = "Army %d: %s\nSpend your money on troops" % [GameState.level + 1, Levels.describe(GameState.level)]
 
@@ -102,6 +112,8 @@ func _ready() -> void:
 	shop = Shop.new()
 	shop.setup(money, GameState.troops.size())
 	shop.deployed.connect(_on_shop_deployed)
+	shop.changed.connect(func(counts): _update_roster_label(counts))
+	_update_roster_label()
 	var centre := CenterContainer.new()
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	centre.add_child(shop)
@@ -124,6 +136,7 @@ func _on_shop_deployed(purchases: Dictionary) -> void:
 	shop.get_parent().queue_free()
 	bar.visible = true
 	deployed = true
+	_update_roster_label()
 	message.text = HELP_TOUCH if DisplayServer.is_touchscreen_available() else HELP_MOUSE
 
 # Saves where each of the player's soldiers is standing, with the army's makeup.
@@ -229,6 +242,7 @@ func _start_battle() -> void:
 	if not deployed or battle_started or battle_over:
 		return
 	battle_started = true
+	_update_roster_label()
 	# Orders stay possible during the fight, and now reach the enemy's half too.
 	selection.allowed_area = Rect2(-FIELD_LIMIT, -FIELD_LIMIT, FIELD_LIMIT * 2.0, FIELD_LIMIT * 2.0)
 	selection.clear_selection()
@@ -237,6 +251,29 @@ func _start_battle() -> void:
 	computer_army.fighting = true
 	message.text = "Battle!"
 	start_button.disabled = true
+
+# Lists what the player owns. In the shop it includes what was just bought; in
+# battle it shows survivors out of the total, e.g. "Militia: 5/8".
+func _update_roster_label(pending: Dictionary = {}) -> void:
+	var total := {}
+	for t in GameState.troops:
+		total[t] = total.get(t, 0) + 1
+	for t in pending:
+		total[t] = total.get(t, 0) + pending[t]
+	var alive := {}
+	if deployed:
+		for u in player_army.units:
+			alive[u.base_type] = alive.get(u.base_type, 0) + 1
+	var lines: Array[String] = []
+	for type_id: String in Unit.TYPES:
+		if not total.has(type_id) or total[type_id] == 0:
+			continue
+		var name_text: String = Unit.TYPES[type_id]["name"]
+		if battle_started and not battle_over:
+			lines.append("%s: %d/%d" % [name_text, alive.get(type_id, 0), total[type_id]])
+		else:
+			lines.append("%s: %d" % [name_text, total[type_id]])
+	roster_label.text = "\n".join(lines) if not lines.is_empty() else "No troops yet"
 
 func _on_enemy_unit_died(_unit: Unit) -> void:
 	money += 1

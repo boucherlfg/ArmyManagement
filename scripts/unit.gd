@@ -97,6 +97,7 @@ const SPRITE_SCALE := 2.0
 
 var faction: Faction = Faction.PLAYER
 var unit_type: String = "militia"
+var base_type: String = "militia"   # what it was bought as (stays the same if it dismounts)
 var health: int = 10
 var alive := true
 var army: Army          # set by Army when spawning
@@ -136,6 +137,7 @@ const WINDUP_TIME := 0.3
 func setup(p_faction: Faction, p_type: String = "militia") -> void:
 	faction = p_faction
 	unit_type = p_type
+	base_type = p_type
 	health = TYPES[p_type]["health"]
 	_speed_mul = randf_range(0.8, 1.2)
 	_cooldown_mul = randf_range(0.85, 1.25)
