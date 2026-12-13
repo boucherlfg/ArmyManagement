@@ -37,7 +37,23 @@ func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	box.add_theme_constant_override("separation", 14)
 	add_child(box)
 
-	box.add_child(_label("Shop", 36, Color("ffe066")))
+	# Title on the left, the undo button in the top-right corner.
+	var header := HBoxContainer.new()
+	var title_label := _label("Shop", 36, Color("ffe066"))
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title_label)
+	_undo_button = Button.new()
+	_undo_button.icon = load("res://assets/icons/undo.png")
+	_undo_button.expand_icon = true
+	_undo_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_undo_button.tooltip_text = "Undo last purchase"
+	_undo_button.focus_mode = Control.FOCUS_NONE
+	_undo_button.custom_minimum_size = Vector2(60, 60)
+	_undo_button.add_theme_constant_override("icon_max_width", 36)
+	_undo_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_undo_button.pressed.connect(_undo)
+	header.add_child(_undo_button)
+	box.add_child(header)
 	_money_label = _label("", 26, Color.WHITE)
 	box.add_child(_money_label)
 
@@ -61,19 +77,7 @@ func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	_deploy_button.add_theme_font_size_override("font_size", 26)
 	_deploy_button.pressed.connect(func(): deployed.emit(counts.duplicate()))
 	_deploy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	_undo_button = Button.new()
-	_undo_button.text = "Undo"
-	_undo_button.focus_mode = Control.FOCUS_NONE
-	_undo_button.custom_minimum_size = Vector2(140, 64)
-	_undo_button.add_theme_font_size_override("font_size", 26)
-	_undo_button.pressed.connect(_undo)
-
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 12)
-	buttons.add_child(_undo_button)
-	buttons.add_child(_deploy_button)
-	box.add_child(buttons)
+	box.add_child(_deploy_button)
 	_refresh()
 
 # One square button: the unit's icon, its price, and how many are owned in total.

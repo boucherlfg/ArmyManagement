@@ -578,3 +578,14 @@ d.line((2, 3, 2, 16), fill=(255, 225, 90, 255))
 d.rectangle((0, 18, 4, 19), fill=HORN)
 d.line((2, 20, 2, 27), fill=(70, 40, 30, 255))
 dw.save("assets/demon/blade.png")
+
+
+# ---------------------------------------------------------------------------
+# Undo icon (32x32): a curved arrow pointing back.
+# ---------------------------------------------------------------------------
+ui = Image.new("RGBA", (32, 32), T)
+d = ImageDraw.Draw(ui)
+WHITE = (240, 240, 240, 255)
+d.arc((6, 8, 28, 28), start=180, end=360 + 90, fill=WHITE, width=4)           # the curve
+d.polygon([(1, 13), (13, 3), (13, 23)], fill=WHITE)                           # arrow head
+ui.save("assets/icons/undo.png")
