@@ -13,7 +13,7 @@ var _rows: Dictionary = {}        # unit type -> {button, count}
 var _money_label: Label
 var _deploy_button: Button
 
-func setup(p_money: int, p_existing: int = 0) -> void:
+func setup(p_money: int, p_existing: int = 0, enemy_text: String = "") -> void:
 	money = p_money
 	existing = p_existing
 
@@ -32,6 +32,8 @@ func setup(p_money: int, p_existing: int = 0) -> void:
 	box.add_child(_label("Shop", 36, Color("ffe066")))
 	_money_label = _label("", 26, Color.WHITE)
 	box.add_child(_money_label)
+	if enemy_text != "":
+		box.add_child(_label("Enemy: " + enemy_text, 22, Color("ff9a8f")))
 	if existing > 0:
 		box.add_child(_label("Your army: %d soldiers" % existing, 22, Color("9fd3ff")))
 

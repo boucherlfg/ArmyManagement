@@ -28,15 +28,11 @@ var money_label: Label
 var roster_box: VBoxContainer
 var fullscreen_button: Button
 
-const HELP_TOUCH := "Tap or drag to select, tap the ground to move. Two fingers: pinch to zoom, drag to pan.\nMultiselect adds to the selection. Then Start battle"
-const HELP_MOUSE := "Click / drag to select (Ctrl adds). Right-click to move.\nOr use the buttons below. Space starts the battle"
 const FORMATION_PATH := "user://formation.json"  # persists between runs (browser storage on the web)
 const BUTTON_BAR_HEIGHT := 90.0  # bottom strip reserved for the on-screen buttons
 
 var selection: Selection
 var start_button: Button
-var multi_button: Button
-var move_button: Button
 
 func _ready() -> void:
 	y_sort_enabled = true  # soldiers nearer the bottom of the screen draw in front
@@ -95,11 +91,10 @@ func _ready() -> void:
 	roster_box = VBoxContainer.new()
 	roster_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	roster_box.position = Vector2(16, 50)
-	roster_box.add_theme_constant_override("separation", 0)
+	roster_box.add_theme_constant_override("separation", 6)
 	layer.add_child(roster_box)
 	player_army.unit_died.connect(func(_u): _update_roster_label())
 	_update_money_label()
-	message.text = "Army %d: %s  -  spend your money on troops" % [GameState.level + 1, Levels.describe(GameState.level)]
 
 	# On-screen buttons so everything is playable on a phone.
 	bar = HBoxContainer.new()
@@ -108,14 +103,10 @@ func _ready() -> void:
 	bar.size = Vector2(size.x - 32.0, 62.0)
 	bar.add_theme_constant_override("separation", 10)
 	layer.add_child(bar)
-	multi_button = _add_button(bar, "Multiselect", Callable())
-	move_button = _add_button(bar, "Move", Callable())
-	multi_button.toggle_mode = true
-	move_button.toggle_mode = true
-	multi_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MULTI, on, move_button))
-	move_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MOVE, on, multi_button))
-	_add_button(bar, "Clear", func(): selection.clear_selection())
 	start_button = _add_button(bar, "Start battle", _start_battle)
+	start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	start_button.custom_minimum_size = Vector2(320, 62)
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	# Fullscreen toggle, top right.
 	fullscreen_button = Button.new()
 	fullscreen_button.text = "Fullscreen"
@@ -129,7 +120,7 @@ func _ready() -> void:
 	bar.visible = false  # shown once the troops are deployed
 
 	shop = Shop.new()
-	shop.setup(money, GameState.troops.size())
+	shop.setup(money, GameState.troops.size(), "Army %d - %s" % [GameState.level + 1, Levels.describe(GameState.level)])
 	shop.deployed.connect(_on_shop_deployed)
 	shop.changed.connect(func(counts): _update_roster_label(counts))
 	_update_roster_label()
@@ -156,7 +147,7 @@ func _on_shop_deployed(purchases: Dictionary) -> void:
 	bar.visible = true
 	deployed = true
 	_update_roster_label()
-	message.text = HELP_TOUCH if DisplayServer.is_touchscreen_available() else HELP_MOUSE
+	message.text = ""
 
 # Saves where each of the player's soldiers is standing, with the army's makeup.
 func _save_formation() -> void:
@@ -279,15 +270,6 @@ func _zoom_at(screen_pos: Vector2, factor: float) -> void:
 	camera.zoom = Vector2.ONE * new_zoom
 	camera.position = world_point - (screen_pos - half) / new_zoom
 
-# Multiselect / Move buttons act as click modes. Pressing the active one again
-# goes back to plain selecting.
-func _set_click_mode(new_mode: Selection.Mode, on: bool, other: Button) -> void:
-	if on:
-		other.set_pressed_no_signal(false)
-		selection.mode = new_mode
-	else:
-		selection.mode = Selection.Mode.SELECT
-
 func _start_battle() -> void:
 	if not deployed or battle_started or battle_over:
 		return
@@ -299,7 +281,7 @@ func _start_battle() -> void:
 	_save_formation()  # remember the formation the player went into battle with
 	player_army.fighting = true
 	computer_army.fighting = true
-	message.text = "Battle!"
+	message.text = ""
 	start_button.disabled = true
 
 func _toggle_fullscreen() -> void:
@@ -317,6 +299,18 @@ func _layout_ui() -> void:
 	if result_bar != null:
 		result_bar.position = bar.position
 		result_bar.size = bar.size
+
+func _roster_style(fill: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
 
 # Lists what the player owns. In the shop it includes what was just bought; in
 # battle it shows survivors out of the total, e.g. "Militia: 5/8".
@@ -341,20 +335,23 @@ func _update_roster_label(pending: Dictionary = {}) -> void:
 		var text := "%s: %d" % [name_text, total[type_id]]
 		if battle_started and not battle_over:
 			text = "%s: %d/%d" % [name_text, alive.get(type_id, 0), total[type_id]]
-		# Clicking a type's line selects every unit of that type.
+		# Clicking a type's line selects every unit of that type, so it looks like a button.
 		var line := Button.new()
 		line.text = text
-		line.flat = true
 		line.focus_mode = Control.FOCUS_NONE
-		line.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		line.disabled = not deployed
+		line.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.custom_minimum_size = Vector2(190, 40)
+		line.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		line.add_theme_font_size_override("font_size", 22)
-		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-			line.add_theme_color_override(state, Color("ffe066") if state == "font_hover_color" else Color.WHITE)
-		line.add_theme_color_override("font_outline_color", Color.BLACK)
-		line.add_theme_constant_override("outline_size", 5)
+		line.add_theme_stylebox_override("normal", _roster_style(Color(0.06, 0.08, 0.1, 0.78), Color(1, 1, 1, 0.55)))
+		line.add_theme_stylebox_override("hover", _roster_style(Color(0.2, 0.18, 0.05, 0.9), Color("ffe066")))
+		line.add_theme_stylebox_override("pressed", _roster_style(Color("ffe066"), Color.WHITE))
+		line.add_theme_stylebox_override("disabled", _roster_style(Color(0.06, 0.08, 0.1, 0.5), Color(1, 1, 1, 0.25)))
+		line.add_theme_color_override("font_pressed_color", Color.BLACK)
+		line.add_theme_color_override("font_hover_color", Color("ffe066"))
 		line.pressed.connect(func():
-			selection.select_type(type_id, selection.mode == Selection.Mode.MULTI or Input.is_key_pressed(KEY_CTRL)))
+			selection.select_type(type_id, Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)))
 		roster_box.add_child(line)
 	if not any:
 		var empty := Label.new()
@@ -388,13 +385,13 @@ func _on_defeated(army: Army) -> void:
 	result_bar.add_theme_constant_override("separation", 10)
 	bar.get_parent().add_child(result_bar)
 	if won:
-		message.text = "Victory! You have $%d" % money
+		message.text = "Victory!"
 		_add_button(result_bar, "Next army", func():
 			GameState.level += 1
 			get_tree().reload_current_scene())
 		_add_button(result_bar, "Replay this army", func(): get_tree().reload_current_scene())
 	else:
-		message.text = "Defeat! You have $%d. Same army, new attempt" % money
+		message.text = "Defeat!"
 		_add_button(result_bar, "Try again", func(): get_tree().reload_current_scene())
 	# Brief delay so a mashed tap can't skip past the result.
 	var buttons := result_bar.get_children()
