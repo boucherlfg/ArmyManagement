@@ -15,6 +15,13 @@ var money := GameState.money
 var deployed := false     # shop finished and the player's troops are on the field
 var bar: HBoxContainer
 var shop: Shop
+
+# Camera: mouse wheel zooms (towards the cursor), middle-mouse drag pans.
+const ZOOM_MIN := 0.5
+const ZOOM_MAX := 3.0
+const ZOOM_STEP := 1.12
+var camera: Camera2D
+var _panning := false
 var money_label: Label
 
 const HELP_TOUCH := "Tap or drag to select. Use Multiselect to pick several,\nMove to send them somewhere. Then Start battle"
@@ -31,6 +38,11 @@ func _ready() -> void:
 	y_sort_enabled = true  # soldiers nearer the bottom of the screen draw in front
 	var size := get_viewport_rect().size
 	var centre_x := size.x / 2.0
+
+	RenderingServer.set_default_clear_color(PLAIN_COLOR)  # grass past the field's edge when zoomed out
+	camera = Camera2D.new()
+	camera.position = size / 2.0
+	add_child(camera)
 
 	# Player army at the bottom, facing up. Computer army at the top, facing down.
 	# The player's army starts empty: it is bought in the shop first.
@@ -175,16 +187,49 @@ func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing
 	return army
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _handle_camera(event):
+		return
 	if battle_over:
 		if not can_restart:
 			return
 		var again: bool = (event is InputEventKey and event.pressed and not event.echo) \
-			or (event is InputEventMouseButton and event.pressed)
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
 		if again:
 			get_tree().reload_current_scene()
 	elif deployed and not battle_started and event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
 		_start_battle()
+
+# Returns true if the event was a camera control.
+func _handle_camera(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_MIDDLE:
+			_panning = event.pressed
+			return true
+		if event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			var factor := ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP
+			_zoom_at(get_viewport().get_mouse_position(), factor)
+			return true
+	elif event is InputEventMouseMotion and _panning:
+		camera.position -= event.relative / camera.zoom.x
+		_clamp_camera()
+		return true
+	return false
+
+# Zoom while keeping the world point under `screen_pos` where it is.
+func _zoom_at(screen_pos: Vector2, factor: float) -> void:
+	var old_zoom := camera.zoom.x
+	var new_zoom := clampf(old_zoom * factor, ZOOM_MIN, ZOOM_MAX)
+	var half := get_viewport_rect().size / 2.0
+	var world_point := camera.position + (screen_pos - half) / old_zoom
+	camera.zoom = Vector2.ONE * new_zoom
+	camera.position = world_point - (screen_pos - half) / new_zoom
+	_clamp_camera()
+
+# The camera centre stays within the field.
+func _clamp_camera() -> void:
+	var size := get_viewport_rect().size
+	camera.position = camera.position.clamp(Vector2.ZERO, size)
 
 # Multiselect / Move buttons act as click modes. Pressing the active one again
 # goes back to plain selecting.
@@ -237,7 +282,7 @@ func _on_defeated(army: Army) -> void:
 	message.text = ("Victory! " if won else "Defeat! ") + "You have $%d. Tap, click or press a key to return to the shop" % money
 
 func _draw() -> void:
-	draw_rect(get_viewport_rect(), PLAIN_COLOR)
+	draw_rect(get_viewport_rect().grow(2000.0), PLAIN_COLOR)  # oversized so zooming out never shows a gap
 	# Faint dashed midline marking the edge of the player's half.
 	var size := get_viewport_rect().size
 	var x := 0.0
