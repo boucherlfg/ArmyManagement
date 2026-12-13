@@ -292,11 +292,18 @@ func _strike(stats: Dictionary) -> void:
 	_cooldown = stats["attack_cooldown"] * _cooldown_mul * randf_range(0.85, 1.3)
 	if stats.get("ranged", false):
 		if _target != null and is_instance_valid(_target) and _target.alive:
+			# Lead the target: aim where it will be, given how it is moving now.
+			var start := global_position + Vector2(0, -28)
+			var aim := Arrow.predict(start, _target.body_center(), _target._velocity)
+			var heading := (aim - start).normalized()
+			_swing_dir = heading
 			var arrow := Arrow.new()
-			arrow.target = _target
+			arrow.velocity = heading * Arrow.SPEED
+			arrow.rotation = heading.angle()
 			arrow.damage = stats["attack"]
+			arrow.enemy = army.enemy
 			army.get_parent().add_child(arrow)
-			arrow.global_position = global_position + Vector2(0, -28)
+			arrow.global_position = start
 		return
 	if _target != null and is_instance_valid(_target) and _target.alive \
 			and global_position.distance_to(_target.global_position) <= stats["reach"] * 1.25:
