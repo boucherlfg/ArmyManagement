@@ -1,7 +1,7 @@
 class_name Selection
 extends Node2D
 ## RTS-style control of the player's army. What a click/tap does depends on the mode:
-##   SELECT (default)  click a unit to select it, drag a box to select several,
+##   SELECT (default)  click a unit to select it (double click: all of its type), drag a box to select several,
 ##                     click empty ground to deselect (Ctrl/Cmd adds to selection)
 ##   MULTI             click units to add / remove them, drag a box to add to the selection
 ##   MOVE              click anywhere to send the selected units there
@@ -35,6 +35,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
+				# Double click a unit: select every unit of its type.
+				if event.double_click and mode != Mode.MOVE:
+					var hit := _unit_at(get_global_mouse_position())
+					if hit != null:
+						_select_type(hit.unit_type, mode == Mode.MULTI or _additive())
+						_dragging = false
+						return
 				_dragging = true
 				_drag_start = get_global_mouse_position()
 				_drag_now = _drag_start
@@ -57,6 +64,17 @@ func select_all() -> void:
 
 func clear_selection() -> void:
 	_set_selection([])
+
+func _select_type(unit_type: String, add: bool) -> void:
+	var picked: Array[Unit] = []
+	for u in army.units:
+		if u.unit_type == unit_type:
+			picked.append(u)
+	if add:
+		for u in _selected:
+			if not picked.has(u):
+				picked.append(u)
+	_set_selection(picked)
 
 func _unit_at(point: Vector2) -> Unit:
 	var best: Unit = null
