@@ -10,6 +10,8 @@ const HIT_MARGIN := 3.0     # added to a unit's radius when testing for a hit
 var velocity := Vector2.ZERO
 var damage := 1
 var enemy: Army             # the army this arrow can hurt
+var fire := false           # a mage's fireball instead of an arrow
+var ignite := 0.0           # seconds of burning it inflicts
 var _travelled := 0.0
 
 # Where to aim so an arrow shot from `from` meets a target at `pos` that keeps
@@ -51,12 +53,21 @@ func _process(delta: float) -> void:
 				# Armoured units (heavy infantry) shrug off part of the damage.
 				var taken: float = Unit.TYPES[u.unit_type].get("ranged_damage_taken", 1.0)
 				u.take_damage(maxi(1, roundi(damage * taken)), velocity.normalized())
+				if ignite > 0.0:
+					u.ignite(ignite)
 				queue_free()
 				return
 	if _travelled >= MAX_DISTANCE:
 		queue_free()   # missed
 
 func _draw() -> void:
+	if fire:
+		# A ball of flame with a short trail behind it.
+		draw_circle(Vector2(-8, 0), 4.0, Color(1.0, 0.4, 0.1, 0.35))
+		draw_circle(Vector2(-4, 0), 6.0, Color(1.0, 0.5, 0.1, 0.6))
+		draw_circle(Vector2.ZERO, 8.0, Color(1.0, 0.45, 0.08))
+		draw_circle(Vector2(1, 0), 4.5, Color(1.0, 0.88, 0.35))
+		return
 	# Drawn pointing along +x; the node is rotated along its flight path.
 	draw_line(Vector2(-9, 0), Vector2(7, 0), Color("7a5430"), 2.0)
 	draw_colored_polygon(PackedVector2Array([Vector2(7, -3), Vector2(12, 0), Vector2(7, 3)]), Color("d7dae0"))

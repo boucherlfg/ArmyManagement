@@ -9,7 +9,7 @@ signal deployed(purchases: Dictionary)
 signal changed(purchases: Dictionary)
 
 const TILE_SIZE := 136.0
-const COLUMNS := 3
+const COLUMNS := 5
 
 var money := 0
 var owned: Dictionary = {}        # unit type -> how many the player already had

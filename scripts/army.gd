@@ -8,6 +8,7 @@ var faction: Unit.Faction = Unit.Faction.PLAYER
 var units: Array[Unit] = []
 var enemy: Army
 var fighting := false
+var bearers: Array[Unit] = []   # living flag bearers, whose auras buff nearby allies
 
 func _init() -> void:
 	y_sort_enabled = true  # units lower on screen draw in front
@@ -18,7 +19,8 @@ func _init() -> void:
 #   militia        - a block behind them (or at the front if there is no heavy infantry)
 #   pikemen        - split onto both sides of the line, with cavalry beyond them
 #   cavalry        - squads on the outer flanks, ready to ride around
-#   archers        - a block behind the infantry, shooting over their heads
+#   support/ranged - flag bearers, priests, archers, mages and necromancers, each a
+#                    block behind the infantry (archers shoot over their heads)
 #   catapults      - furthest back, with extra room between them
 # `unit_types` lists one entry per soldier; units are created in that order.
 func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array, spacing: float, health_mult: float = 1.0) -> void:
@@ -60,12 +62,15 @@ func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array
 		spots[wing_type] = list
 		wing_edge += wing_files * spacing + spacing
 
-	var archers := int(counts.get("archer", 0))
-	if archers > 0:
-		var archer_files := clampi(ceili(sqrt(archers * 3.0)), 1, 16)
+	# Support and ranged squads sit behind the infantry, one block each.
+	for back_type: String in ["bearer", "priest", "archer", "mage", "necromancer"]:
+		var n := int(counts.get(back_type, 0))
+		if n == 0:
+			continue
+		var files := clampi(ceili(sqrt(n * 3.0)), 1, 16)
 		var start := depth + (spacing if depth > 0.0 else 0.0)
-		spots["archer"] = _block(archers, archer_files, 0.0, start, spacing)
-		depth = start + ceili(float(archers) / archer_files) * spacing
+		spots[back_type] = _block(n, files, 0.0, start, spacing)
+		depth = start + ceili(float(n) / files) * spacing
 
 	var catapults := int(counts.get("catapult", 0))
 	if catapults > 0:
@@ -97,6 +102,35 @@ func _block(count: int, files: int, centre_x: float, front_y: float, spacing: fl
 		out.append(Vector2(centre_x + (col - (in_row - 1) / 2.0) * spacing, front_y + row * spacing))
 	return out
 
+# The wounded ally most worth healing: low on health and not too far away.
+func most_wounded(caller: Unit, max_distance: float) -> Unit:
+	var best: Unit = null
+	var best_score := INF
+	for u in units:
+		if u == caller or not u.alive or u.health >= u.max_health:
+			continue
+		var d := caller.global_position.distance_to(u.global_position)
+		if d > max_distance:
+			continue
+		var score := float(u.health) / u.max_health * 600.0 + d * 0.5
+		if score < best_score:
+			best_score = score
+			best = u
+	return best
+
+# The nearest other soldier of this army.
+func nearest_ally(caller: Unit) -> Unit:
+	var best: Unit = null
+	var best_d := INF
+	for u in units:
+		if u == caller or not u.alive:
+			continue
+		var d := caller.global_position.distance_squared_to(u.global_position)
+		if d < best_d:
+			best_d = d
+			best = u
+	return best
+
 # Closest living unit to a world-space point.
 func nearest_to(world_pos: Vector2) -> Unit:
 	var best: Unit = null
@@ -115,6 +149,7 @@ func alive_count() -> int:
 
 func on_unit_died(unit: Unit) -> void:
 	units.erase(unit)
+	bearers.erase(unit)
 	unit_died.emit(unit)
 	if units.is_empty():
 		fighting = false

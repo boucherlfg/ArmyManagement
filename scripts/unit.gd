@@ -63,6 +63,65 @@ const TYPES := {
 		"reach": 36.0,
 		"attack_cooldown": 0.8,
 	},
+	"bearer": {
+		"name": "Flag bearer",
+		"cost": 8,
+		"health": 10,
+		"attack": 0,           # carries the flag, doesn't fight
+		"radius": 14.0,
+		"speed": 55.0,
+		"reach": 130.0,        # stays this far back from the enemy
+		"attack_cooldown": 1.0,
+		"aura_radius": 150.0,  # allies this close hit harder, strike faster and move quicker
+	},
+	"priest": {
+		"name": "Priest",
+		"cost": 10,
+		"health": 8,
+		"attack": 0,
+		"radius": 14.0,
+		"speed": 52.0,
+		"reach": 170.0,        # heal range
+		"attack_cooldown": 1.3,
+		"heals": 3,            # health restored per cast
+	},
+	"archer": {
+		"name": "Archer",
+		"cost": 5,
+		"health": 6,
+		"attack": 2,
+		"radius": 14.0,
+		"speed": 55.0,
+		"reach": 230.0,        # shoots from far away
+		"attack_cooldown": 0.8,
+		"ranged": true,
+	},
+	"mage": {
+		"name": "Mage",
+		"cost": 12,
+		"health": 6,
+		"attack": 2,
+		"radius": 14.0,
+		"speed": 50.0,
+		"reach": 260.0,
+		"attack_cooldown": 1.8,
+		"ranged": true,
+		"projectile": "fireball",
+		"projectile_speed": 300.0,
+		"ignite": 4.0,         # seconds a hit target keeps burning (1 damage a second)
+	},
+	"necromancer": {
+		"name": "Necromancer",
+		"cost": 12,
+		"health": 8,
+		"attack": 0,
+		"radius": 14.0,
+		"speed": 48.0,
+		"reach": 120.0,        # range at which it can raise a corpse
+		"attack_cooldown": 2.0,
+		"raises": "skeleton",
+		"raise_search": 500.0, # how far it will look for corpses
+	},
 	"catapult": {
 		"name": "Catapult",
 		"cost": 12,
@@ -75,17 +134,20 @@ const TYPES := {
 		"ranged": true,
 		"projectile": "boulder",
 		"splash": 50.0,        # radius of the blast
+		"no_corpse": true,     # a wrecked engine, not a body
 	},
-	"archer": {
-		"name": "Archer",
-		"cost": 5,
-		"health": 6,
+	# Not sold in the shop: raised from corpses by necromancers.
+	"skeleton": {
+		"name": "Skeleton",
+		"hidden": true,
+		"cost": 0,
+		"health": 5,
 		"attack": 2,
 		"radius": 14.0,
-		"speed": 55.0,
-		"reach": 230.0,        # shoots from far away
-		"attack_cooldown": 0.8,
-		"ranged": true,
+		"speed": 68.0,
+		"reach": 34.0,
+		"attack_cooldown": 0.9,
+		"no_corpse": true,     # skeletons just fall apart
 	},
 }
 
@@ -139,6 +201,43 @@ const SPRITES := {
 		"weapon": "res://assets/militia/sword.png",
 		"weapon_pivot": Vector2(-1.5, -11.0),
 	},
+	"bearer": {
+		"legs": "res://assets/bearer/legs.png",       # includes the flag pole
+		"clothes": "res://assets/bearer/clothes.png",
+		"body": "res://assets/bearer/body.png",
+		"flag": "res://assets/bearer/flag.png",        # tinted overlay: the flag cloth
+	},
+	"priest": {
+		"legs": "res://assets/priest/legs.png",
+		"clothes": "res://assets/priest/clothes.png",
+		"body": "res://assets/priest/body.png",
+		"weapon": "res://assets/priest/staff.png",
+		"weapon_pivot": Vector2(-2.5, -18.0),
+	},
+	"mage": {
+		"legs": "res://assets/mage/legs.png",
+		"clothes": "res://assets/mage/clothes.png",
+		"body": "res://assets/mage/body.png",
+		"hat": "res://assets/mage/hat.png",
+		"weapon": "res://assets/mage/staff.png",
+		"weapon_pivot": Vector2(-1.5, -20.0),
+	},
+	"necromancer": {
+		"legs": "res://assets/necromancer/legs.png",
+		"clothes": "res://assets/necromancer/clothes.png",
+		"clothes_shade": 0.55,                          # darker robe than other casters
+		"body": "res://assets/necromancer/body.png",
+		"hood": "res://assets/necromancer/hood.png",
+		"weapon": "res://assets/necromancer/staff.png",
+		"weapon_pivot": Vector2(-2.5, -22.0),
+	},
+	"skeleton": {
+		"legs": "res://assets/skeleton/legs.png",
+		"clothes": "res://assets/skeleton/clothes.png",
+		"body": "res://assets/skeleton/body.png",
+		"weapon": "res://assets/militia/sword.png",
+		"weapon_pivot": Vector2(-1.5, -11.0),
+	},
 	"archer": {
 		"legs": "res://assets/militia/legs.png",
 		"clothes": "res://assets/militia/clothes.png",
@@ -179,6 +278,7 @@ var _swing_dir := Vector2.DOWN  # direction of the current attack
 var _hurt_flash := 0.0
 var _time := 0.0
 var _was_fighting := false
+var _corpse: Corpse           # necromancer: the corpse it is heading for
 var _heading := NAN          # hit-and-run units: the direction they are galloping in (radians)
 
 var selected := false
@@ -187,6 +287,11 @@ var has_order := false       # walking to a player-given destination
 var _order_pos := Vector2.ZERO
 var _order_timeout := 0.0    # gives up if blocked, so units never get stuck forever
 
+var _buffed := false         # standing inside a flag bearer's aura
+var _burn_time := 0.0        # seconds left on fire
+var _burn_tick := 0.0
+var _burn_drawn := false
+var _fx: Node2D              # flames etc., drawn on top of the sprites
 var _visuals: Node2D
 var _sprite_height := 48.0   # on-screen height of the sprite, for the health bar
 var _clothes: Sprite2D
@@ -194,6 +299,11 @@ var _weapon: Sprite2D
 
 const ACCEL := 220.0
 const WINDUP_TIME := 0.3
+# Flag bearer aura: what allies standing near one gain.
+const BUFF_DAMAGE := 1.25
+const BUFF_ATTACK_SPEED := 1.25
+const BUFF_MOVE := 1.1
+const BURN_TICK := 1.0
 
 func setup(p_faction: Faction, p_type: String = "militia", health_mult: float = 1.0) -> void:
 	faction = p_faction
@@ -207,6 +317,12 @@ func setup(p_faction: Faction, p_type: String = "militia", health_mult: float = 
 	_phase = randf() * TAU
 	_react_delay = randf_range(0.0, 1.2)
 	_cooldown = randf() * TYPES[p_type]["attack_cooldown"]
+	if TYPES[p_type].has("aura_radius") and army:
+		army.bearers.append(self)
+	_fx = Node2D.new()
+	_fx.z_index = 2
+	add_child(_fx)
+	_fx.draw.connect(_draw_fx)
 	_build_sprites()
 	queue_redraw()
 
@@ -233,13 +349,13 @@ func _build_sprites() -> void:
 		_visuals.add_child(_weapon)
 
 	_clothes = _add_layer(paths["clothes"])
-	_clothes.modulate = FACTION_COLORS[faction]  # faction colouring
+	_clothes.modulate = FACTION_COLORS[faction].darkened(paths.get("clothes_shade", 0.0))  # faction colouring
 	_add_layer(paths["body"])
 	# Optional tinted overlays drawn over the body (archer hood, heavy shield).
-	for overlay in ["hood", "shield"]:
+	for overlay in ["hood", "shield", "hat", "flag"]:
 		if paths.has(overlay):
 			var layer_sprite := _add_layer(paths[overlay])
-			layer_sprite.modulate = FACTION_COLORS[faction].darkened(0.1)
+			layer_sprite.modulate = FACTION_COLORS[faction].darkened(0.1 + paths.get("clothes_shade", 0.0))
 	_update_visuals()
 
 func _add_layer(path: String) -> Sprite2D:
@@ -269,6 +385,47 @@ func _update_visuals() -> void:
 	# Brief white flash when hit.
 	_visuals.modulate = Color(1.8, 1.8, 1.8) if _hurt_flash > 0.0 else Color.WHITE
 
+func _update_buff() -> void:
+	var was := _buffed
+	_buffed = false
+	if army != null:
+		for b in army.bearers:
+			if b != self and b.alive and b.global_position.distance_to(global_position) <= TYPES[b.unit_type]["aura_radius"]:
+				_buffed = true
+				break
+	if _buffed != was:
+		queue_redraw()
+
+func ignite(duration: float) -> void:
+	if not alive:
+		return
+	if _burn_time <= 0.0:
+		_burn_tick = BURN_TICK
+	_burn_time = maxf(_burn_time, duration)
+	_burn_drawn = true
+
+func _update_burn(delta: float) -> void:
+	if _burn_time > 0.0:
+		_burn_time -= delta
+		_burn_tick -= delta
+		if _burn_tick <= 0.0:
+			_burn_tick = BURN_TICK
+			take_damage(1)
+			if not alive:
+				return
+	elif _burn_drawn:
+		_burn_drawn = false   # the fire just went out
+	_fx.queue_redraw()
+
+func heal(amount: int) -> void:
+	if not alive:
+		return
+	health = mini(max_health, health + amount)
+	queue_redraw()
+
+func _speed_factor() -> float:
+	return _speed_mul * (BUFF_MOVE if _buffed else 1.0)
+
 func set_selected(value: bool) -> void:
 	if selected != value:
 		selected = value
@@ -296,7 +453,7 @@ func _follow_order(delta: float) -> void:
 	if dist < 8.0 or _order_timeout <= 0.0:
 		has_order = false
 		return
-	var speed: float = stats["speed"] * _speed_mul * minf(1.0, dist / 30.0 + 0.2)
+	var speed: float = stats["speed"] * _speed_factor() * minf(1.0, dist / 30.0 + 0.2)
 	_velocity = _velocity.move_toward(to / dist * speed, stats.get("accel", ACCEL) * delta)
 	_velocity += _separation() * 240.0 * delta
 	position += _velocity * delta
@@ -308,6 +465,11 @@ func _process(delta: float) -> void:
 	_hurt_flash = maxf(0.0, _hurt_flash - delta)
 	_lunge = maxf(0.0, _lunge - delta * 5.0)
 	_update_visuals()
+	_update_buff()
+	if _burn_time > 0.0 or _burn_drawn:
+		_update_burn(delta)
+		if not alive:
+			return
 	if has_order:
 		_follow_order(delta)
 		return
@@ -328,6 +490,13 @@ func _process(delta: float) -> void:
 		return
 
 	_cooldown = maxf(0.0, _cooldown - delta)
+
+	if stats.has("heals"):
+		_heal_ai(delta, stats)
+		return
+	if stats.has("raises"):
+		_necro_ai(delta, stats)
+		return
 
 	# Stick with a target for a while rather than flipping every frame.
 	_retarget_in -= delta
@@ -356,7 +525,7 @@ func _process(delta: float) -> void:
 			_strike(stats)
 		var max_turn: float = stats.get("turn_rate", 2.2) * delta
 		_heading += clampf(angle_difference(_heading, dir.angle()), -max_turn, max_turn)
-		var gallop: Vector2 = Vector2.from_angle(_heading) * stats["speed"] * _speed_mul
+		var gallop: Vector2 = Vector2.from_angle(_heading) * stats["speed"] * _speed_factor()
 		_velocity = _velocity.move_toward(gallop, accel * delta)
 	# Swing in progress: strike lands when the wind-up finishes.
 	elif _windup >= 0.0:
@@ -367,13 +536,13 @@ func _process(delta: float) -> void:
 		_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
 	elif dist <= stats["reach"]:
 		_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
-		if _cooldown <= 0.0:
+		if _cooldown <= 0.0 and stats["attack"] > 0:
 			_windup = WINDUP_TIME * randf_range(0.8, 1.3)
 			_swing_dir = dir
 	else:
 		# Advance with a slight weaving so the line isn't a rigid march.
 		var weave := dir.rotated(sin(_time * 2.3 + _phase) * 0.18)
-		var desired: Vector2 = weave * stats["speed"] * _speed_mul
+		var desired: Vector2 = weave * stats["speed"] * _speed_factor()
 		_velocity = _velocity.move_toward(desired, accel * delta)
 
 	_velocity += _separation() * 240.0 * delta
@@ -381,7 +550,8 @@ func _process(delta: float) -> void:
 
 func _strike(stats: Dictionary) -> void:
 	_lunge = 1.0
-	_cooldown = stats["attack_cooldown"] * _cooldown_mul * randf_range(0.85, 1.3)
+	_cooldown = stats["attack_cooldown"] * _cooldown_mul * randf_range(0.85, 1.3) / (BUFF_ATTACK_SPEED if _buffed else 1.0)
+	var base_damage := roundi(stats["attack"] * (BUFF_DAMAGE if _buffed else 1.0))
 	if stats.get("ranged", false):
 		if _target != null and is_instance_valid(_target) and _target.alive:
 			var start := global_position + Vector2(0, -28)
@@ -391,7 +561,7 @@ func _strike(stats: Dictionary) -> void:
 				_swing_dir = (aim_point - start).normalized()
 				var boulder := Boulder.new()
 				boulder.destination = aim_point
-				boulder.damage = stats["attack"]
+				boulder.damage = base_damage
 				boulder.splash = stats["splash"]
 				boulder.enemy = army.enemy
 				army.get_parent().add_child(boulder)
@@ -399,13 +569,16 @@ func _strike(stats: Dictionary) -> void:
 				boulder.setup_flight()
 			else:
 				# Lead the target: aim where it will be, given how it is moving now.
-				var aim := Arrow.predict(start, _target.body_center(), _target._velocity)
+				var speed: float = stats.get("projectile_speed", Arrow.SPEED)
+				var aim := Arrow.predict(start, _target.body_center(), _target._velocity, speed)
 				var heading := (aim - start).normalized()
 				_swing_dir = heading
 				var arrow := Arrow.new()
-				arrow.velocity = heading * Arrow.SPEED
+				arrow.velocity = heading * speed
 				arrow.rotation = heading.angle()
-				arrow.damage = stats["attack"]
+				arrow.damage = base_damage
+				arrow.fire = stats.get("projectile", "arrow") == "fireball"
+				arrow.ignite = stats.get("ignite", 0.0)
 				arrow.enemy = army.enemy
 				army.get_parent().add_child(arrow)
 				arrow.global_position = start
@@ -414,7 +587,7 @@ func _strike(stats: Dictionary) -> void:
 			and global_position.distance_to(_target.global_position) <= stats["reach"] * 1.25:
 		# Some weapons are especially good against certain unit types (pikes vs cavalry).
 		var multiplier: float = stats.get("bonus_vs", {}).get(_target.unit_type, 1.0)
-		_target.take_damage(roundi(stats["attack"] * multiplier), (_target.global_position - global_position).normalized())
+		_target.take_damage(roundi(base_damage * multiplier), (_target.global_position - global_position).normalized())
 
 # Push away from anyone (friend or foe) that is too close.
 func _separation() -> Vector2:
@@ -429,6 +602,98 @@ func _separation() -> Vector2:
 			if l > 0.001 and l < min_dist:
 				push += d / l * (min_dist - l) / min_dist
 	return push
+
+# The body stays on the battlefield (a necromancer can raise it).
+func _leave_corpse() -> void:
+	var corpse := Corpse.new()
+	corpse.faction = faction
+	army.get_parent().add_child(corpse)
+	corpse.global_position = global_position
+	corpse.rotation = PI / 2.0 if randf() < 0.5 else -PI / 2.0   # lying on its side
+	_visuals.modulate = Color.WHITE
+	_visuals.position = Vector2.ZERO
+	_visuals.reparent(corpse)
+	corpse.settle()
+	queue_free()
+
+# Priest: walk to the most wounded ally and heal them.
+func _heal_ai(delta: float, stats: Dictionary) -> void:
+	_retarget_in -= delta
+	if _target == null or not is_instance_valid(_target) or not _target.alive \
+			or _target.health >= _target.max_health or _retarget_in <= 0.0:
+		_target = army.most_wounded(self, 900.0)
+		_retarget_in = 0.5
+	var desired := Vector2.ZERO
+	if _target != null:
+		var to := _target.global_position - global_position
+		var dist := to.length()
+		if dist <= stats["reach"]:
+			if _cooldown <= 0.0:
+				_cooldown = stats["attack_cooldown"] * _cooldown_mul
+				_swing_dir = to.normalized()
+				_lunge = 1.0
+				_target.heal(stats["heals"])
+				var beam := HealEffect.new()
+				army.get_parent().add_child(beam)
+				beam.global_position = Vector2.ZERO
+				beam.start = global_position + Vector2(0, -30)
+				beam.end = _target.body_center()
+		else:
+			desired = to / dist * stats["speed"] * _speed_factor()
+	else:
+		desired = _stay_with_army(stats)
+	_velocity = _velocity.move_toward(desired, stats.get("accel", ACCEL) * delta)
+	_velocity += _separation() * 240.0 * delta
+	position += _velocity * delta
+
+# Necromancer: walk to the nearest corpse and raise it as a skeleton.
+func _necro_ai(delta: float, stats: Dictionary) -> void:
+	_retarget_in -= delta
+	if _retarget_in <= 0.0 or _corpse == null or not is_instance_valid(_corpse) or _corpse.raised:
+		_corpse = Corpse.nearest(get_tree(), global_position, stats["raise_search"])
+		_retarget_in = 0.5
+	var desired := Vector2.ZERO
+	if _corpse != null:
+		var to := _corpse.global_position - global_position
+		var dist := to.length()
+		if dist <= stats["reach"]:
+			if _cooldown <= 0.0:
+				_cooldown = stats["attack_cooldown"] * _cooldown_mul
+				_lunge = 1.0
+				_swing_dir = to.normalized()
+				_raise(_corpse, stats)
+				_corpse = null
+		else:
+			desired = to / dist * stats["speed"] * _speed_factor()
+	else:
+		desired = _stay_with_army(stats)
+	_velocity = _velocity.move_toward(desired, stats.get("accel", ACCEL) * delta)
+	_velocity += _separation() * 240.0 * delta
+	position += _velocity * delta
+
+func _raise(corpse: Corpse, stats: Dictionary) -> void:
+	var skeleton := Unit.new()
+	skeleton.army = army
+	army.add_child(skeleton)
+	skeleton.global_position = corpse.global_position
+	skeleton.setup(faction, stats["raises"])
+	army.units.append(skeleton)
+	var puff := BurstEffect.new()
+	puff.radius = 36.0
+	puff.tint = Color(0.6, 0.35, 0.9)
+	army.get_parent().add_child(puff)
+	puff.global_position = corpse.global_position
+	corpse.consume()
+
+# Support units with nothing to do drift towards the nearest friendly soldier.
+func _stay_with_army(stats: Dictionary) -> Vector2:
+	var friend := army.nearest_ally(self)
+	if friend == null:
+		return Vector2.ZERO
+	var to := friend.global_position - global_position
+	if to.length() > 110.0:
+		return to.normalized() * stats["speed"] * _speed_factor()
+	return Vector2.ZERO
 
 # The mount is lost: carry on the fight as infantry, with fresh (reduced) health.
 func _dismount() -> void:
@@ -455,7 +720,10 @@ func take_damage(amount: int, from_dir: Vector2 = Vector2.ZERO) -> void:
 		alive = false
 		selected = false
 		army.on_unit_died(self)
-		queue_free()
+		if TYPES[unit_type].get("no_corpse", false):
+			queue_free()
+		else:
+			_leave_corpse()
 	else:
 		queue_redraw()
 
@@ -466,9 +734,26 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.25))
 	if selected:
 		draw_arc(Vector2.ZERO, r + 5.0, 0.0, TAU, 32, Color("8dff8d"), 3.0)
+	if _buffed:
+		draw_arc(Vector2.ZERO, r + 2.0, 0.0, TAU, 28, Color(1.0, 0.85, 0.3, 0.85), 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if TYPES[unit_type].has("aura_radius"):
+		# The banner's reach: a faint gold circle on the ground.
+		draw_arc(Vector2.ZERO, TYPES[unit_type]["aura_radius"], 0.0, TAU, 64, Color(1.0, 0.85, 0.3, 0.28), 2.0)
 	if health < max_health:
 		var w := r * 2.0
 		var top := -_sprite_height - 8.0
 		draw_rect(Rect2(-r, top, w, 4), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(-r, top, w * float(health) / max_health, 4), Color("5fd35f"))
+
+# Flames over a burning unit.
+func _draw_fx() -> void:
+	if _burn_time <= 0.0:
+		return
+	for i in 5:
+		var phase := _time * 9.0 + i * 1.7
+		var x := (i - 2) * 7.0 + sin(phase) * 2.0
+		var base_y := -14.0 - (i % 2) * 14.0
+		var h := 16.0 + 6.0 * sin(phase * 1.3)
+		_fx.draw_colored_polygon(PackedVector2Array([Vector2(x - 6, base_y), Vector2(x, base_y - h), Vector2(x + 6, base_y)]), Color(1.0, 0.42, 0.08, 0.85))
+		_fx.draw_colored_polygon(PackedVector2Array([Vector2(x - 3, base_y), Vector2(x, base_y - h * 0.6), Vector2(x + 3, base_y)]), Color(1.0, 0.85, 0.3, 0.9))

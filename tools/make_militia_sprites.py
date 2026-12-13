@@ -287,3 +287,207 @@ for name, (layers, weapon, size, origin) in ICON_DEFS.items():
         layer = op(path)
         canvas.alpha_composite(tint_img(layer, BLUE) if tinted else layer, origin)
     canvas.save(f"assets/icons/{name}.png")
+
+
+# ---------------------------------------------------------------------------
+# Flag bearer (26x40): militia figure + a tall pole in the right hand (in the
+# legs layer, so the hand covers it) + a tinted flag overlay.
+# ---------------------------------------------------------------------------
+def shifted(path, size, offset, tint=None):
+    img = op(path)
+    if tint:
+        img = tint_img(img, tint)
+    out = Image.new("RGBA", size, T)
+    out.alpha_composite(img, offset)
+    return out
+
+BW, BH, BOFF = 26, 40, (5, 16)
+bl = shifted("assets/militia/legs.png", (BW, BH), BOFF)
+d = ImageDraw.Draw(bl)
+d.line((19, 2, 19, 36), fill=(122, 84, 48, 255))                 # pole
+d.line((20, 2, 20, 36), fill=(90, 60, 34, 255))
+d.rectangle((18, 0, 21, 2), fill=(200, 170, 70, 255))            # gold finial
+bl.save("assets/bearer/legs.png")
+shifted("assets/militia/clothes.png", (BW, BH), BOFF).save("assets/bearer/clothes.png")
+shifted("assets/militia/body.png", (BW, BH), BOFF).save("assets/bearer/body.png")
+fl = Image.new("RGBA", (BW, BH), T)
+d = ImageDraw.Draw(fl)
+d.polygon([(21, 3), (25, 5), (25, 10), (21, 12)], fill=BASE, outline=OUTLINE)   # flag cloth (tinted)
+d.line((22, 6, 24, 6), fill=LIGHT)
+d.line((22, 9, 24, 9), fill=SHADE)
+fl.save("assets/bearer/flag.png")
+
+# ---------------------------------------------------------------------------
+# Mage (16x28): tall pointed hat (tinted overlay), long robe (tinted), staff with a fire orb
+# ---------------------------------------------------------------------------
+MH = 28
+ml = Image.new("RGBA", (16, MH), T)
+d = ImageDraw.Draw(ml)
+d.rectangle((5, 25, 7, 27), fill=(52, 38, 30, 255))              # boots peeking out
+d.rectangle((9, 25, 11, 27), fill=(52, 38, 30, 255))
+ml.save("assets/mage/legs.png")
+
+mc = Image.new("RGBA", (16, MH), T)
+d = ImageDraw.Draw(mc)
+d.polygon([(4, 11), (11, 11), (14, 26), (1, 26)], fill=BASE, outline=OUTLINE)    # robe
+d.polygon([(2, 12), (5, 11), (5, 17), (1, 17)], fill=SHADE, outline=OUTLINE)     # wide sleeves
+d.polygon([(10, 11), (13, 12), (14, 17), (10, 17)], fill=SHADE, outline=OUTLINE)
+d.line((4, 19, 11, 19), fill=SHADE)
+d.line((7, 12, 7, 25), fill=LIGHT)
+mc.save("assets/mage/clothes.png")
+
+mb = Image.new("RGBA", (16, MH), T)
+d = ImageDraw.Draw(mb)
+d.ellipse((4, 4, 11, 11), fill=SKIN, outline=SKIN_D)             # head
+d.point([(6, 8), (9, 8)], fill=DARK)
+d.polygon([(5, 10), (10, 10), (8, 15), (7, 15)], fill=(226, 226, 230, 255))      # white beard
+d.rectangle((0, 14, 1, 15), fill=SKIN, outline=SKIN_D)           # hands
+d.rectangle((14, 13, 15, 14), fill=SKIN, outline=SKIN_D)
+mb.save("assets/mage/body.png")
+
+mh = Image.new("RGBA", (16, MH), T)
+d = ImageDraw.Draw(mh)
+d.polygon([(8, 0), (12, 6), (4, 6)], fill=BASE, outline=OUTLINE)  # pointed hat (tinted)
+d.rectangle((2, 5, 13, 6), fill=SHADE, outline=OUTLINE)           # brim
+d.line((6, 4, 10, 4), fill=(235, 200, 80, 255))                   # gold band
+mh.save("assets/mage/hat.png")
+
+stf = Image.new("RGBA", (3, 32), T)
+d = ImageDraw.Draw(stf)
+d.line((1, 4, 1, 31), fill=(110, 76, 44, 255))
+d.ellipse((0, 0, 2, 3), fill=(255, 120, 30, 255))                 # fire orb
+stf.putpixel((1, 1), (255, 230, 120, 255))
+stf.save("assets/mage/staff.png")
+
+# ---------------------------------------------------------------------------
+# Priest (16x24): long robe (tinted), bald head with a gold circlet, cross staff
+# ---------------------------------------------------------------------------
+pl = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(pl)
+d.rectangle((5, 22, 7, 23), fill=(60, 46, 36, 255))
+d.rectangle((9, 22, 11, 23), fill=(60, 46, 36, 255))
+pl.save("assets/priest/legs.png")
+
+pc = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(pc)
+d.polygon([(4, 7), (11, 7), (13, 22), (2, 22)], fill=BASE, outline=OUTLINE)       # robe
+d.rectangle((2, 8, 4, 11), fill=SHADE, outline=OUTLINE)                           # sleeves
+d.rectangle((11, 8, 13, 11), fill=SHADE, outline=OUTLINE)
+d.line((7, 8, 7, 21), fill=LIGHT)
+pc.save("assets/priest/clothes.png")
+
+pbd = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(pbd)
+d.ellipse((4, 0, 11, 7), fill=SKIN, outline=SKIN_D)
+d.line((5, 2, 10, 2), fill=(236, 200, 72, 255))                   # gold circlet
+d.point([(6, 4), (9, 4)], fill=DARK)
+d.point([(7, 6), (8, 6)], fill=SKIN_D)
+d.rectangle((6, 7, 9, 8), fill=(236, 200, 72, 255))               # gold collar
+d.rectangle((0, 9, 1, 10), fill=SKIN, outline=SKIN_D)
+d.rectangle((14, 9, 15, 10), fill=SKIN, outline=SKIN_D)
+pbd.save("assets/priest/body.png")
+
+cs = Image.new("RGBA", (5, 30), T)
+d = ImageDraw.Draw(cs)
+d.line((2, 6, 2, 29), fill=(122, 84, 48, 255))
+d.line((2, 0, 2, 5), fill=(236, 200, 72, 255))                    # gold cross
+d.line((0, 2, 4, 2), fill=(236, 200, 72, 255))
+cs.save("assets/priest/staff.png")
+
+# ---- icons for the new types ----
+NEW_ICONS = {
+    "bearer": ([("assets/bearer/legs.png", False), ("assets/bearer/clothes.png", True), ("assets/bearer/body.png", False), ("assets/bearer/flag.png", True)],
+               None, (26, 40), (11, 6)),
+    "mage": ([("assets/mage/legs.png", False), ("assets/mage/clothes.png", True), ("assets/mage/body.png", False), ("assets/mage/hat.png", True)],
+             ("assets/mage/staff.png", 1.5, 20, 14.5, 13.5), (16, 28), (16, 16)),
+    "priest": ([("assets/priest/legs.png", False), ("assets/priest/clothes.png", True), ("assets/priest/body.png", False)],
+               ("assets/priest/staff.png", 2.5, 18, 14.5, 9.5), (16, 24), (16, 20)),
+}
+for name, (layers, weapon, size, origin) in NEW_ICONS.items():
+    canvas = Image.new("RGBA", (48, 48), T)
+    if weapon:
+        path, px, py, hx, hy = weapon
+        canvas.alpha_composite(op(path), (int(origin[0] + hx - px), int(origin[1] + hy - py)))
+    for path, tinted in layers:
+        layer = op(path)
+        canvas.alpha_composite(tint_img(layer, BLUE) if tinted else layer, origin)
+    canvas.save(f"assets/icons/{name}.png")
+
+
+# ---------------------------------------------------------------------------
+# Necromancer (16x28): dark tinted robe + tinted hood over a skull face, skull staff.
+# Skeleton (16x24): bones, with a tinted rag so its side is visible.
+# ---------------------------------------------------------------------------
+BONE, BONE_D, SOCKET = (226, 222, 204, 255), (150, 146, 128, 255), (30, 24, 30, 255)
+
+nl = Image.new("RGBA", (16, 28), T)
+d = ImageDraw.Draw(nl)
+d.rectangle((5, 25, 7, 27), fill=(40, 30, 40, 255))
+d.rectangle((9, 25, 11, 27), fill=(40, 30, 40, 255))
+nl.save("assets/necromancer/legs.png")
+Image.open("assets/mage/clothes.png").save("assets/necromancer/clothes.png")      # same robe shape, tinted darker in game
+
+nb = Image.new("RGBA", (16, 28), T)
+d = ImageDraw.Draw(nb)
+d.ellipse((4, 4, 11, 11), fill=BONE, outline=BONE_D)                                # skull face
+d.rectangle((5, 6, 6, 8), fill=SOCKET)
+d.rectangle((9, 6, 10, 8), fill=SOCKET)
+d.point([(7, 9), (8, 9)], fill=BONE_D)
+d.line((5, 11, 10, 11), fill=BONE_D)                                                # jaw
+d.point([(6, 11), (8, 11), (10, 11)], fill=SOCKET)                                  # teeth gaps
+d.rectangle((0, 14, 1, 15), fill=BONE, outline=BONE_D)                              # bony hands
+d.rectangle((14, 13, 15, 14), fill=BONE, outline=BONE_D)
+nb.save("assets/necromancer/body.png")
+
+nh = Image.new("RGBA", (16, 28), T)
+d = ImageDraw.Draw(nh)
+d.ellipse((2, 1, 13, 13), fill=BASE, outline=OUTLINE)                               # hood
+d.rectangle((4, 5, 11, 12), fill=T)
+for x in range(4, 12):                                                              # open the face
+    for y in range(5, 13):
+        nh.putpixel((x, y), T)
+d.line((4, 3, 11, 3), fill=LIGHT)
+nh.save("assets/necromancer/hood.png")
+
+ns = Image.new("RGBA", (5, 32), T)
+d = ImageDraw.Draw(ns)
+d.line((2, 6, 2, 31), fill=(58, 44, 52, 255))
+d.ellipse((0, 0, 4, 5), fill=BONE, outline=BONE_D)                                  # skull on top
+ns.putpixel((1, 2), (90, 255, 140, 255))
+ns.putpixel((3, 2), (90, 255, 140, 255))
+ns.save("assets/necromancer/staff.png")
+
+sl = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(sl)
+d.rectangle((6, 17, 7, 22), fill=BONE, outline=BONE_D)                              # leg bones
+d.rectangle((9, 17, 10, 22), fill=BONE, outline=BONE_D)
+d.rectangle((5, 22, 7, 23), fill=BONE_D)
+d.rectangle((9, 22, 11, 23), fill=BONE_D)
+sl.save("assets/skeleton/legs.png")
+scl = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(scl)
+d.polygon([(5, 15), (11, 15), (12, 19), (9, 18), (7, 19), (4, 19)], fill=BASE, outline=OUTLINE)   # tattered rag (tinted)
+scl.save("assets/skeleton/clothes.png")
+sb = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(sb)
+d.ellipse((4, 0, 11, 7), fill=BONE, outline=BONE_D)                                 # skull
+d.rectangle((5, 3, 6, 4), fill=SOCKET)
+d.rectangle((9, 3, 10, 4), fill=SOCKET)
+d.point([(7, 5), (8, 5)], fill=BONE_D)
+d.rectangle((5, 8, 10, 14), fill=(0, 0, 0, 0), outline=BONE_D)                      # ribcage
+for y in (9, 11, 13):
+    d.line((6, y, 9, y), fill=BONE)
+d.line((7, 8, 7, 15), fill=BONE_D)                                                  # spine
+d.line((2, 9, 4, 9), fill=BONE)                                                     # arms
+d.line((11, 9, 13, 9), fill=BONE)
+d.rectangle((0, 9, 1, 10), fill=BONE, outline=BONE_D)
+d.rectangle((14, 9, 15, 10), fill=BONE, outline=BONE_D)
+sb.save("assets/skeleton/body.png")
+
+canvas = Image.new("RGBA", (48, 48), T)
+canvas.alpha_composite(op("assets/necromancer/staff.png"), (int(16 + 14.5 - 2.5), int(16 + 13.5 - 22)))
+for path, tinted in [("assets/necromancer/legs.png", False), ("assets/necromancer/clothes.png", True),
+                     ("assets/necromancer/body.png", False), ("assets/necromancer/hood.png", True)]:
+    layer = op(path)
+    canvas.alpha_composite(tint_img(layer, (30, 50, 110)) if tinted else layer, (16, 16))
+canvas.save("assets/icons/necromancer.png")
