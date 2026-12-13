@@ -143,3 +143,103 @@ d.point([(8, 4), (11, 4)], fill=DARK)
 d.rectangle((2, 9, 3, 10), fill=SKIN, outline=SKIN_D)            # hands
 d.rectangle((16, 9, 17, 10), fill=SKIN, outline=SKIN_D)
 bd.save(OUT_C + "body.png")
+
+
+# ---------------------------------------------------------------------------
+# Sword (militia / heavy infantry), pike (pikemen)
+# ---------------------------------------------------------------------------
+STEEL, STEEL_D, STEEL_L = (205, 210, 220, 255), (140, 146, 158, 255), (240, 243, 248, 255)
+sw = Image.new("RGBA", (3, 14), T)
+for y in range(0, 9):
+    sw.putpixel((1, y), STEEL)
+    if 1 <= y <= 7:
+        sw.putpixel((0, y), STEEL_D) if y > 5 else None
+sw.putpixel((1, 0), STEEL_L)
+for y in range(1, 7):
+    sw.putpixel((1, y), STEEL_L if y % 2 else STEEL)
+for x in range(3):
+    sw.putpixel((x, 9), (120, 96, 40, 255))                      # crossguard
+for y in (10, 11, 12):
+    sw.putpixel((1, y), (96, 62, 36, 255))                       # grip
+sw.putpixel((1, 13), (150, 120, 50, 255))                        # pommel
+sw.save("assets/militia/sword.png")
+
+pk = Image.new("RGBA", (3, 36), T)
+d = ImageDraw.Draw(pk)
+d.line((1, 6, 1, 35), fill=(122, 84, 48, 255))
+d.polygon([(1, 0), (2, 6), (0, 6)], fill=STEEL)
+pk.putpixel((1, 2), STEEL_L)
+pk.save("assets/pikeman/pike.png")
+
+# pikeman head: skin with an iron cap
+pb = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(pb)
+d.ellipse((4, 0, 11, 7), fill=SKIN, outline=SKIN_D)
+d.rectangle((5, 0, 10, 2), fill=STEEL_D)
+d.line((5, 3, 10, 3), fill=STEEL_D)                              # cap rim
+d.point([(6, 4), (9, 4)], fill=DARK)
+d.point([(7, 6), (8, 6)], fill=SKIN_D)
+d.rectangle((0, 9, 1, 10), fill=SKIN, outline=SKIN_D)
+d.rectangle((14, 9, 15, 10), fill=SKIN, outline=SKIN_D)
+pb.save("assets/pikeman/body.png")
+
+# ---------------------------------------------------------------------------
+# Heavy infantry: armoured tunic (tinted), full helm, tinted shield
+# ---------------------------------------------------------------------------
+hc = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(hc)
+d.rectangle((3, 7, 12, 17), fill=BASE, outline=OUTLINE)          # breastplate / tunic
+d.rectangle((1, 7, 4, 10), fill=SHADE, outline=OUTLINE)          # pauldrons
+d.rectangle((11, 7, 14, 10), fill=SHADE, outline=OUTLINE)
+d.line((4, 14, 11, 14), fill=SHADE)
+d.line((5, 9, 5, 13), fill=LIGHT)
+hc.save("assets/heavy/clothes.png")
+
+hb = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(hb)
+IRON, IRON_D = (150, 156, 168, 255), (92, 98, 110, 255)
+d.ellipse((4, 0, 11, 7), fill=IRON, outline=IRON_D)              # full helm
+d.line((6, 4, 9, 4), fill=DARK)                                  # visor slit
+d.line((7, 0, 8, 0), fill=(200, 60, 50, 255))                    # small crest
+d.rectangle((0, 9, 1, 10), fill=IRON, outline=IRON_D)            # gauntlets
+d.rectangle((14, 9, 15, 10), fill=IRON, outline=IRON_D)
+hb.save("assets/heavy/body.png")
+
+hs = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(hs)
+d.polygon([(0, 8), (5, 8), (5, 15), (3, 19), (2, 19), (0, 15)], fill=BASE, outline=OUTLINE)  # shield
+d.rectangle((2, 11, 3, 12), fill=LIGHT)                          # boss
+d.line((2, 9, 2, 17), fill=SHADE)
+hs.save("assets/heavy/shield.png")
+
+# ---------------------------------------------------------------------------
+# Catapult: 28x22. Wooden frame + wheels (fixed), tinted flag/cloth, arm + bucket.
+# ---------------------------------------------------------------------------
+CW, CH = 28, 22
+WOOD, WOOD_D, WOOD_L = (128, 88, 50, 255), (84, 56, 32, 255), (156, 112, 68, 255)
+cf = Image.new("RGBA", (CW, CH), T)
+d = ImageDraw.Draw(cf)
+d.ellipse((0, 11, 7, 21), fill=WOOD_D, outline=(52, 36, 22, 255))    # wheels
+d.ellipse((20, 11, 27, 21), fill=WOOD_D, outline=(52, 36, 22, 255))
+d.ellipse((2, 14, 5, 18), fill=WOOD_L)
+d.ellipse((22, 14, 25, 18), fill=WOOD_L)
+d.rectangle((4, 13, 23, 18), fill=WOOD, outline=WOOD_D)              # base frame
+d.rectangle((7, 5, 9, 14), fill=WOOD, outline=WOOD_D)                # uprights
+d.rectangle((18, 5, 20, 14), fill=WOOD, outline=WOOD_D)
+d.line((9, 7, 18, 7), fill=WOOD_L)                                   # axle
+cf.save("assets/catapult/legs.png")
+
+cc = Image.new("RGBA", (CW, CH), T)
+d = ImageDraw.Draw(cc)
+d.rectangle((5, 14, 22, 15), fill=SHADE, outline=OUTLINE)            # cloth trim on the frame
+d.line((24, 1, 24, 8), fill=WOOD_D)                                  # flag pole (fixed colour not needed)
+d.polygon([(25, 1), (27, 3), (25, 5)], fill=BASE, outline=OUTLINE)   # tinted pennant
+cc.save("assets/catapult/clothes.png")
+
+cb = Image.new("RGBA", (CW, CH), T)
+d = ImageDraw.Draw(cb)
+d.line((13, 14, 14, 3), fill=WOOD_L, width=2)                        # throwing arm
+d.polygon([(10, 1), (17, 1), (16, 4), (11, 4)], fill=WOOD_D, outline=(52, 36, 22, 255))  # bucket
+d.ellipse((12, 0, 15, 2), fill=(120, 120, 124, 255))                 # loaded stone
+d.rectangle((12, 13, 15, 15), fill=WOOD_D)                           # pivot
+cb.save("assets/catapult/body.png")

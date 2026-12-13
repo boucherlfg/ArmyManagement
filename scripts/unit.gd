@@ -15,6 +15,28 @@ const TYPES := {
 		"reach": 36.0,         # centre-to-centre distance at which it can strike
 		"attack_cooldown": 0.8,
 	},
+	"pikeman": {
+		"name": "Pikeman",
+		"cost": 5,
+		"health": 9,
+		"attack": 2,
+		"radius": 14.0,
+		"speed": 52.0,
+		"reach": 68.0,          # a long pike keeps enemies at a distance
+		"attack_cooldown": 1.0,
+		"bonus_vs": {"cavalry": 3.0},   # damage multiplier against mounted units
+	},
+	"heavy": {
+		"name": "Heavy infantry",
+		"cost": 8,
+		"health": 22,
+		"attack": 3,
+		"radius": 16.0,
+		"speed": 38.0,
+		"reach": 38.0,
+		"attack_cooldown": 1.0,
+		"ranged_damage_taken": 0.5,    # shield and armour: arrows do half damage
+	},
 	"cavalry": {
 		"name": "Cavalry",
 		"cost": 8,
@@ -41,6 +63,19 @@ const TYPES := {
 		"reach": 36.0,
 		"attack_cooldown": 0.8,
 	},
+	"catapult": {
+		"name": "Catapult",
+		"cost": 12,
+		"health": 12,
+		"attack": 6,
+		"radius": 18.0,
+		"speed": 24.0,
+		"reach": 400.0,        # outranges everything
+		"attack_cooldown": 3.2,
+		"ranged": true,
+		"projectile": "boulder",
+		"splash": 50.0,        # radius of the blast
+	},
 	"archer": {
 		"name": "Archer",
 		"cost": 5,
@@ -66,8 +101,28 @@ const SPRITES := {
 		"legs": "res://assets/militia/legs.png",
 		"clothes": "res://assets/militia/clothes.png",
 		"body": "res://assets/militia/body.png",
-		"weapon": "res://assets/militia/spear.png",
-		"weapon_pivot": Vector2(-1.5, -14.0),  # texture point that sits in the hand
+		"weapon": "res://assets/militia/sword.png",
+		"weapon_pivot": Vector2(-1.5, -11.0),  # texture point that sits in the hand
+	},
+	"pikeman": {
+		"legs": "res://assets/militia/legs.png",
+		"clothes": "res://assets/militia/clothes.png",
+		"body": "res://assets/pikeman/body.png",
+		"weapon": "res://assets/pikeman/pike.png",
+		"weapon_pivot": Vector2(-1.5, -24.0),
+	},
+	"heavy": {
+		"legs": "res://assets/militia/legs.png",
+		"clothes": "res://assets/heavy/clothes.png",
+		"body": "res://assets/heavy/body.png",
+		"shield": "res://assets/heavy/shield.png",   # tinted overlay, drawn over the body
+		"weapon": "res://assets/militia/sword.png",
+		"weapon_pivot": Vector2(-1.5, -11.0),
+	},
+	"catapult": {
+		"legs": "res://assets/catapult/legs.png",     # the wooden frame and wheels
+		"clothes": "res://assets/catapult/clothes.png",
+		"body": "res://assets/catapult/body.png",      # arm and bucket
 	},
 	"cavalry": {
 		"legs": "res://assets/cavalry/legs.png",   # the horse
@@ -81,8 +136,8 @@ const SPRITES := {
 		"legs": "res://assets/militia/legs.png",
 		"clothes": "res://assets/militia/clothes.png",
 		"body": "res://assets/militia/body.png",
-		"weapon": "res://assets/militia/spear.png",
-		"weapon_pivot": Vector2(-1.5, -14.0),
+		"weapon": "res://assets/militia/sword.png",
+		"weapon_pivot": Vector2(-1.5, -11.0),
 	},
 	"archer": {
 		"legs": "res://assets/militia/legs.png",
@@ -161,21 +216,26 @@ func _build_sprites() -> void:
 	# the bottom edge; the unit's position is where it stands.
 	_add_layer(paths["legs"])
 
-	# The spear is held in the right hand, so it goes behind the hand/body layer.
-	_weapon = Sprite2D.new()
-	_weapon.texture = load(paths["weapon"])
-	_weapon.centered = false
-	_weapon.offset = paths["weapon_pivot"]   # pivot at the grip
-	_weapon.position = paths.get("weapon_pos", Vector2(13.0, -29.0))  # the right hand
-	_weapon.scale = Vector2.ONE * SPRITE_SCALE
-	_visuals.add_child(_weapon)
+	# The weapon is held in the right hand, so it goes behind the hand/body layer.
+	# (Siege engines have none.)
+	_weapon = null
+	if paths.has("weapon"):
+		_weapon = Sprite2D.new()
+		_weapon.texture = load(paths["weapon"])
+		_weapon.centered = false
+		_weapon.offset = paths["weapon_pivot"]   # pivot at the grip
+		_weapon.position = paths.get("weapon_pos", Vector2(13.0, -29.0))  # the right hand
+		_weapon.scale = Vector2.ONE * SPRITE_SCALE
+		_visuals.add_child(_weapon)
 
 	_clothes = _add_layer(paths["clothes"])
 	_clothes.modulate = FACTION_COLORS[faction]  # faction colouring
 	_add_layer(paths["body"])
-	if paths.has("hood"):
-		var hood := _add_layer(paths["hood"])
-		hood.modulate = FACTION_COLORS[faction].darkened(0.1)
+	# Optional tinted overlays drawn over the body (archer hood, heavy shield).
+	for overlay in ["hood", "shield"]:
+		if paths.has(overlay):
+			var layer_sprite := _add_layer(paths[overlay])
+			layer_sprite.modulate = FACTION_COLORS[faction].darkened(0.1)
 	_update_visuals()
 
 func _add_layer(path: String) -> Sprite2D:
@@ -195,11 +255,13 @@ func _update_visuals() -> void:
 	if TYPES[unit_type].get("ranged", false):
 		# Archers recoil a little as they loose an arrow.
 		_visuals.position = -_swing_dir * _lunge * 3.0 + Vector2(0, bob)
-		_weapon.rotation = 0.0
+		if _weapon:
+			_weapon.rotation = 0.0
 	else:
 		# Lunge toward the target and point the spear at it.
 		_visuals.position = _swing_dir * _lunge * 7.0 + Vector2(0, bob)
-		_weapon.rotation = lerp_angle(0.0, _swing_dir.angle() + PI / 2.0, _lunge)
+		if _weapon:
+			_weapon.rotation = lerp_angle(0.0, _swing_dir.angle() + PI / 2.0, _lunge)
 	# Brief white flash when hit.
 	_visuals.modulate = Color(1.8, 1.8, 1.8) if _hurt_flash > 0.0 else Color.WHITE
 
@@ -318,22 +380,37 @@ func _strike(stats: Dictionary) -> void:
 	_cooldown = stats["attack_cooldown"] * _cooldown_mul * randf_range(0.85, 1.3)
 	if stats.get("ranged", false):
 		if _target != null and is_instance_valid(_target) and _target.alive:
-			# Lead the target: aim where it will be, given how it is moving now.
 			var start := global_position + Vector2(0, -28)
-			var aim := Arrow.predict(start, _target.body_center(), _target._velocity)
-			var heading := (aim - start).normalized()
-			_swing_dir = heading
-			var arrow := Arrow.new()
-			arrow.velocity = heading * Arrow.SPEED
-			arrow.rotation = heading.angle()
-			arrow.damage = stats["attack"]
-			arrow.enemy = army.enemy
-			army.get_parent().add_child(arrow)
-			arrow.global_position = start
+			if stats.get("projectile", "arrow") == "boulder":
+				# Lobbed stone: lands on the predicted spot and bursts.
+				var aim_point := Arrow.predict(start, _target.global_position, _target._velocity, Boulder.SPEED)
+				_swing_dir = (aim_point - start).normalized()
+				var boulder := Boulder.new()
+				boulder.destination = aim_point
+				boulder.damage = stats["attack"]
+				boulder.splash = stats["splash"]
+				boulder.enemy = army.enemy
+				army.get_parent().add_child(boulder)
+				boulder.global_position = global_position + Vector2(0, -6)
+				boulder.setup_flight()
+			else:
+				# Lead the target: aim where it will be, given how it is moving now.
+				var aim := Arrow.predict(start, _target.body_center(), _target._velocity)
+				var heading := (aim - start).normalized()
+				_swing_dir = heading
+				var arrow := Arrow.new()
+				arrow.velocity = heading * Arrow.SPEED
+				arrow.rotation = heading.angle()
+				arrow.damage = stats["attack"]
+				arrow.enemy = army.enemy
+				army.get_parent().add_child(arrow)
+				arrow.global_position = start
 		return
 	if _target != null and is_instance_valid(_target) and _target.alive \
 			and global_position.distance_to(_target.global_position) <= stats["reach"] * 1.25:
-		_target.take_damage(stats["attack"], (_target.global_position - global_position).normalized())
+		# Some weapons are especially good against certain unit types (pikes vs cavalry).
+		var multiplier: float = stats.get("bonus_vs", {}).get(_target.unit_type, 1.0)
+		_target.take_damage(roundi(stats["attack"] * multiplier), (_target.global_position - global_position).normalized())
 
 # Push away from anyone (friend or foe) that is too close.
 func _separation() -> Vector2:

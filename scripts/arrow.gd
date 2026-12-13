@@ -14,9 +14,9 @@ var _travelled := 0.0
 
 # Where to aim so an arrow shot from `from` meets a target at `pos` that keeps
 # moving at `vel`. Falls back to the target's current position if it can't be reached.
-static func predict(from: Vector2, pos: Vector2, vel: Vector2) -> Vector2:
+static func predict(from: Vector2, pos: Vector2, vel: Vector2, speed: float = SPEED) -> Vector2:
 	var d := pos - from
-	var a := vel.dot(vel) - SPEED * SPEED
+	var a := vel.dot(vel) - speed * speed
 	var b := 2.0 * d.dot(vel)
 	var c := d.dot(d)
 	var t := -1.0
@@ -48,7 +48,9 @@ func _process(delta: float) -> void:
 				continue
 			var reach: float = Unit.TYPES[u.unit_type]["radius"] + HIT_MARGIN
 			if u.body_center().distance_to(global_position) <= reach:
-				u.take_damage(damage, velocity.normalized())
+				# Armoured units (heavy infantry) shrug off part of the damage.
+				var taken: float = Unit.TYPES[u.unit_type].get("ranged_damage_taken", 1.0)
+				u.take_damage(maxi(1, roundi(damage * taken)), velocity.normalized())
 				queue_free()
 				return
 	if _travelled >= MAX_DISTANCE:

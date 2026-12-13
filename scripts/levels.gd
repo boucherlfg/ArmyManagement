@@ -10,14 +10,16 @@ const BUDGET_GROWTH := 1.55   # each level has this much more to spend
 const HEALTH_PER_LEVEL := 0.0 # optional extra: tougher soldiers per level (0 = off)
 
 # Types that appear from this level on (0 = the first army).
-const UNLOCK_LEVEL := {"militia": 0, "archer": 1, "cavalry": 3}
+const UNLOCK_LEVEL := {"militia": 0, "archer": 1, "pikeman": 2, "cavalry": 3, "heavy": 4, "catapult": 5}
 
-# How the computer likes to spend, as relative weights per unit type.
+# How the computer likes to spend, as relative weights per unit type
+# (a type missing from a strategy is never bought by it, except where listed).
 const STRATEGIES := {
-	"Balanced": {"militia": 5, "archer": 2.5, "cavalry": 2.5},
-	"Horde": {"militia": 8, "archer": 1, "cavalry": 1},
-	"Gunline": {"militia": 3.5, "archer": 5.5, "cavalry": 1},
-	"Cavalry rush": {"militia": 3, "archer": 1, "cavalry": 6},
+	"Balanced": {"militia": 4, "archer": 2.5, "pikeman": 1.5, "cavalry": 2, "heavy": 1.5, "catapult": 1},
+	"Horde": {"militia": 8, "archer": 1, "pikeman": 1, "cavalry": 1},
+	"Gunline": {"militia": 3, "archer": 5, "heavy": 1.5, "pikeman": 0.5, "catapult": 2.5},
+	"Cavalry rush": {"militia": 2, "archer": 1, "pikeman": 0.3, "cavalry": 6},
+	"Shield wall": {"militia": 2, "archer": 1.5, "pikeman": 3, "heavy": 4, "catapult": 1},
 }
 
 static func budget(level: int) -> int:
