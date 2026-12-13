@@ -25,6 +25,7 @@ var _touches := {}               # finger index -> screen position, for pinch / 
 var _gesture_mid := Vector2.ZERO
 var _gesture_dist := 0.0
 var money_label: Label
+var shop_scroll: ScrollContainer
 var roster_box: VFlowContainer
 var fullscreen_button: Button
 
@@ -36,6 +37,7 @@ var start_button: Button
 
 func _ready() -> void:
 	y_sort_enabled = true  # soldiers nearer the bottom of the screen draw in front
+	_apply_ui_scale()
 	var size := get_viewport_rect().size
 	var centre_x := size.x / 2.0
 
@@ -131,9 +133,13 @@ func _ready() -> void:
 	_update_roster_label()
 	var centre := CenterContainer.new()
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	centre.add_child(shop)
+	shop_scroll = ScrollContainer.new()   # scrolls when the screen is too short for the whole shop
+	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	shop_scroll.add_child(shop)
+	centre.add_child(shop_scroll)
 	layer.add_child(centre)
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_layout_ui()
 
 # Live feedback while buying: the money and the roster update with every purchase.
 func _on_shop_changed(counts: Dictionary) -> void:
@@ -300,8 +306,24 @@ func _toggle_fullscreen() -> void:
 	fullscreen_button.text = "Fullscreen" if full else "Exit fullscreen"
 
 # Keeps the HUD pinned to the screen edges when the visible area changes shape.
+# On a small screen (a phone held sideways) everything would be tiny, so the
+# whole interface is scaled up until it's comfortable to read and touch.
+func _apply_ui_scale() -> void:
+	var factor := 1.0
+	if OS.has_feature("web"):
+		var css_short: float = float(JavaScriptBridge.eval("Math.min(window.innerWidth, window.innerHeight)", true))
+		if css_short > 0.0:
+			factor = clampf(0.9 / (css_short / 648.0), 1.0, 1.8)
+	if not is_equal_approx(get_window().content_scale_factor, factor):
+		get_window().content_scale_factor = factor
+
 func _layout_ui() -> void:
+	_apply_ui_scale()
 	var size := get_viewport_rect().size
+	roster_box.size = Vector2(600, maxf(120.0, size.y - roster_box.position.y - BUTTON_BAR_HEIGHT))
+	if shop_scroll != null:
+		var wanted := shop.get_combined_minimum_size()
+		shop_scroll.custom_minimum_size = Vector2(minf(wanted.x, size.x - 16.0), minf(wanted.y, size.y - 16.0))
 	message.size = Vector2(size.x, 100)
 	fullscreen_button.position = Vector2(size.x - 150.0 - 16.0, 12.0)
 	bar.position = Vector2(16, size.y - BUTTON_BAR_HEIGHT + 14.0)

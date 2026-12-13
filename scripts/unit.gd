@@ -82,7 +82,7 @@ const TYPES := {
 		"radius": 14.0,
 		"speed": 52.0,
 		"reach": 170.0,        # heal range
-		"attack_cooldown": 1.3,
+		"attack_cooldown": 1.9,
 		"heals": 3,            # health restored per cast
 	},
 	"archer": {
@@ -117,7 +117,7 @@ const TYPES := {
 		"attack": 0,
 		"radius": 14.0,
 		"speed": 48.0,
-		"reach": 120.0,        # range at which it can raise a corpse
+		"reach": 220.0,        # range at which it can raise a corpse
 		"attack_cooldown": 2.0,
 		"raises": "skeleton",
 		"raise_search": 500.0, # how far it will look for corpses

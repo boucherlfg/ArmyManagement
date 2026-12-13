@@ -85,6 +85,12 @@ func _add_tile(grid: GridContainer, type_id: String, stats: Dictionary) -> void:
 	column.add_theme_constant_override("separation", 2)
 	margin.add_child(column)
 
+	var title := _label(stats["name"], 17, Color.WHITE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.clip_text = true
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(title)
+
 	var icon := TextureRect.new()
 	icon.texture = Unit.icon(type_id)
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
