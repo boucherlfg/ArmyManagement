@@ -6,9 +6,9 @@ const START_MONEY := 40
 
 static var money: int = START_MONEY
 static var troops: Array = []   # unit type of every soldier the player owns (casualties come back)
-static var fights_won := 0
+static var level := 0           # which enemy army the player is facing (0 = first)
 
 static func reset() -> void:
 	money = START_MONEY
 	troops = []
-	fights_won = 0
+	level = 0

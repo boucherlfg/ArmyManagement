@@ -2,7 +2,7 @@ extends Node2D
 
 const PLAIN_COLOR := Color("7fae5a")
 const FILES := 10
-const ENEMY_COUNT := 40  # the first fight is deliberately lopsided
+const FIELD_LIMIT := 100000.0  # effectively unbounded: the player may roam anywhere on their side
 const SPACING := 42.0
 
 var player_army: Army
@@ -10,7 +10,7 @@ var computer_army: Army
 var message: Label
 var battle_started := false
 var battle_over := false
-var can_restart := false  # short delay so a mashed tap doesn't skip the result
+var result_bar: HBoxContainer
 var money := GameState.money
 var deployed := false     # shop finished and the player's troops are on the field
 var bar: HBoxContainer
@@ -46,9 +46,7 @@ func _ready() -> void:
 
 	# Player army at the bottom, facing up. Computer army at the top, facing down.
 	# The player's army starts empty: it is bought in the shop first.
-	var enemy_types: Array = []
-	enemy_types.resize(ENEMY_COUNT)
-	enemy_types.fill("militia")
+	var enemy_types := Levels.roster(GameState.level)
 	player_army = _make_army("PlayerArmy", Unit.Faction.PLAYER, Vector2(centre_x, size.y / 2.0 + 90.0), Vector2.UP, [])
 	computer_army = _make_army("ComputerArmy", Unit.Faction.COMPUTER, Vector2(centre_x, size.y / 2.0 - 90.0), Vector2.DOWN, enemy_types)
 	player_army.enemy = computer_army
@@ -84,9 +82,7 @@ func _ready() -> void:
 	money_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(money_label)
 	_update_money_label()
-	message.text = "Spend your money on troops. You will face %d enemy soldiers!" % ENEMY_COUNT
-	if GameState.fights_won > 0:
-		message.text = "Fight %d. " % (GameState.fights_won + 1) + message.text
+	message.text = "Army %d: %s\nSpend your money on troops" % [GameState.level + 1, Levels.describe(GameState.level)]
 
 	# On-screen buttons so everything is playable on a phone.
 	bar = HBoxContainer.new()
@@ -156,11 +152,11 @@ func _load_formation() -> void:
 		var p: Array = points[i]
 		player_army.units[i].global_position = Vector2(p[0], p[1]).clamp(area.position, area.end)
 
-# The bottom half of the field; the player can't send units beyond the midline.
+# Where the player may send units: anywhere except the enemy's half.
 func _player_half() -> Rect2:
 	var size := get_viewport_rect().size
-	var margin := 24.0
-	return Rect2(margin, size.y / 2.0, size.x - margin * 2.0, size.y / 2.0 - BUTTON_BAR_HEIGHT)
+	# Only the enemy's half is off limits; everything else is open now that the camera can roam.
+	return Rect2(-FIELD_LIMIT, size.y / 2.0, FIELD_LIMIT * 2.0, FIELD_LIMIT)
 
 func _add_button(parent: Control, text: String, callback: Callable) -> Button:
 	var button := Button.new()
@@ -189,14 +185,7 @@ func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing
 func _unhandled_input(event: InputEvent) -> void:
 	if _handle_camera(event):
 		return
-	if battle_over:
-		if not can_restart:
-			return
-		var again: bool = (event is InputEventKey and event.pressed and not event.echo) \
-			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
-		if again:
-			get_tree().reload_current_scene()
-	elif deployed and not battle_started and event is InputEventKey and event.pressed and not event.echo \
+	if deployed and not battle_started and not battle_over and event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
 		_start_battle()
 
@@ -212,7 +201,6 @@ func _handle_camera(event: InputEvent) -> bool:
 			return true
 	elif event is InputEventMouseMotion and _panning:
 		camera.position -= event.relative / camera.zoom.x
-		_clamp_camera()
 		return true
 	return false
 
@@ -224,12 +212,6 @@ func _zoom_at(screen_pos: Vector2, factor: float) -> void:
 	var world_point := camera.position + (screen_pos - half) / old_zoom
 	camera.zoom = Vector2.ONE * new_zoom
 	camera.position = world_point - (screen_pos - half) / new_zoom
-	_clamp_camera()
-
-# The camera centre stays within the field.
-func _clamp_camera() -> void:
-	var size := get_viewport_rect().size
-	camera.position = camera.position.clamp(Vector2.ZERO, size)
 
 # Multiselect / Move buttons act as click modes. Pressing the active one again
 # goes back to plain selecting.
@@ -269,7 +251,6 @@ func _update_money_label() -> void:
 
 func _on_defeated(army: Army) -> void:
 	battle_over = true
-	get_tree().create_timer(1.2).timeout.connect(func(): can_restart = true)
 	player_army.fighting = false
 	computer_army.fighting = false
 	var won := army == computer_army
@@ -277,15 +258,35 @@ func _on_defeated(army: Army) -> void:
 	# Carry the money over. The army itself is kept as bought: soldiers who fell
 	# in this fight are back for the next one.
 	GameState.money = money
+
+	bar.visible = false
+	result_bar = HBoxContainer.new()
+	result_bar.position = bar.position
+	result_bar.size = bar.size
+	result_bar.add_theme_constant_override("separation", 10)
+	bar.get_parent().add_child(result_bar)
 	if won:
-		GameState.fights_won += 1
-	message.text = ("Victory! " if won else "Defeat! ") + "You have $%d. Tap, click or press a key to return to the shop" % money
+		message.text = "Victory! You have $%d" % money
+		_add_button(result_bar, "Next army", func():
+			GameState.level += 1
+			get_tree().reload_current_scene())
+		_add_button(result_bar, "Replay this army", func(): get_tree().reload_current_scene())
+	else:
+		message.text = "Defeat! You have $%d. Same army, new attempt" % money
+		_add_button(result_bar, "Try again", func(): get_tree().reload_current_scene())
+	# Brief delay so a mashed tap can't skip past the result.
+	var buttons := result_bar.get_children()
+	for b in buttons:
+		b.disabled = true
+	get_tree().create_timer(1.0).timeout.connect(func():
+		for b in buttons:
+			if is_instance_valid(b):
+				b.disabled = false)
 
 func _draw() -> void:
-	draw_rect(get_viewport_rect().grow(2000.0), PLAIN_COLOR)  # oversized so zooming out never shows a gap
-	# Faint dashed midline marking the edge of the player's half.
 	var size := get_viewport_rect().size
-	var x := 0.0
-	while x < size.x:
+	# Dashed midline marking the edge of the player's half, running far past the screen.
+	var x := -4000.0
+	while x < 4000.0:
 		draw_line(Vector2(x, size.y / 2.0), Vector2(x + 14.0, size.y / 2.0), Color(1, 1, 1, 0.35), 2.0)
 		x += 28.0

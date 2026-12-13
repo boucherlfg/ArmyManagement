@@ -7,7 +7,7 @@ enum Faction { PLAYER, COMPUTER }
 const TYPES := {
 	"militia": {
 		"name": "Militia",
-		"cost": 2,
+		"cost": 5,
 		"health": 10,
 		"attack": 2,
 		"radius": 14.0,
@@ -17,7 +17,7 @@ const TYPES := {
 	},
 	"archer": {
 		"name": "Archer",
-		"cost": 4,
+		"cost": 5,
 		"health": 6,
 		"attack": 2,
 		"radius": 14.0,
