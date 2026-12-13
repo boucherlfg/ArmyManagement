@@ -17,8 +17,9 @@ const TYPES := {
 	},
 	"cavalry": {
 		"name": "Cavalry",
-		"cost": 5,
-		"health": 12,
+		"cost": 8,
+		"health": 7,           # 70% of a militia's health
+		"dismounts_into": "dismounted",  # when "killed", the rider fights on foot
 		"attack": 3,
 		"radius": 17.0,
 		"speed": 135.0,        # much faster than infantry
@@ -27,6 +28,18 @@ const TYPES := {
 		"attack_cooldown": 1.4,
 		"hit_and_run": true,   # rides through its target and loops back for another pass
 		"turn_rate": 2.2,      # radians/second at most: a horse can't turn on the spot
+	},
+	# Not sold in the shop: what a cavalry rider becomes when his horse goes down.
+	"dismounted": {
+		"name": "Dismounted rider",
+		"hidden": true,
+		"cost": 0,
+		"health": 7,           # 70% of a militia's health
+		"attack": 2,
+		"radius": 14.0,
+		"speed": 60.0,
+		"reach": 36.0,
+		"attack_cooldown": 0.8,
 	},
 	"archer": {
 		"name": "Archer",
@@ -63,6 +76,13 @@ const SPRITES := {
 		"weapon": "res://assets/militia/spear.png",  # used as a lance
 		"weapon_pivot": Vector2(-1.5, -14.0),
 		"weapon_pos": Vector2(13.0, -37.0),          # the rider's right hand
+	},
+	"dismounted": {
+		"legs": "res://assets/militia/legs.png",
+		"clothes": "res://assets/militia/clothes.png",
+		"body": "res://assets/militia/body.png",
+		"weapon": "res://assets/militia/spear.png",
+		"weapon_pivot": Vector2(-1.5, -14.0),
 	},
 	"archer": {
 		"legs": "res://assets/militia/legs.png",
@@ -323,13 +343,27 @@ func _separation() -> Vector2:
 				push += d / l * (min_dist - l) / min_dist
 	return push
 
+# The mount is lost: carry on the fight as infantry, with fresh (reduced) health.
+func _dismount() -> void:
+	unit_type = TYPES[unit_type]["dismounts_into"]
+	health = TYPES[unit_type]["health"]
+	_velocity = Vector2.ZERO
+	_windup = -1.0
+	_heading = NAN
+	_lunge = 0.0
+	_visuals.queue_free()
+	_build_sprites()
+	queue_redraw()
+
 func take_damage(amount: int, from_dir: Vector2 = Vector2.ZERO) -> void:
 	if not alive:
 		return
 	health -= amount
 	_hurt_flash = 0.12
 	_velocity += from_dir * 70.0  # small knockback
-	if health <= 0:
+	if health <= 0 and TYPES[unit_type].has("dismounts_into"):
+		_dismount()
+	elif health <= 0:
 		alive = false
 		selected = false
 		army.on_unit_died(self)

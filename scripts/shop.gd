@@ -36,6 +36,8 @@ func setup(p_money: int, p_existing: int = 0) -> void:
 
 	for type_id: String in Unit.TYPES:
 		var stats: Dictionary = Unit.TYPES[type_id]
+		if stats.get("hidden", false):
+			continue   # not for sale
 		counts[type_id] = 0
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
