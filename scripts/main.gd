@@ -1,7 +1,6 @@
 extends Node2D
 
 const PLAIN_COLOR := Color("7fae5a")
-const FILES := 10
 const FIELD_LIMIT := 100000.0  # effectively unbounded: the player may roam anywhere on their side
 const SPACING := 42.0
 
@@ -120,34 +119,42 @@ func _on_shop_deployed(purchases: Dictionary) -> void:
 	var order := Unit.TYPES.keys()
 	types.sort_custom(func(a, b): return order.find(a) < order.find(b))
 	GameState.troops = types.duplicate()  # the roster only grows: new recruits join the existing army
-	player_army.spawn_formation(Unit.Faction.PLAYER, Vector2.UP, types, _files_for(types.size()), SPACING)
+	player_army.spawn_formation(Unit.Faction.PLAYER, Vector2.UP, types, SPACING)
 	_load_formation()  # same-sized army as last time: put it back where it stood
 	shop.get_parent().queue_free()
 	bar.visible = true
 	deployed = true
 	message.text = HELP_TOUCH if DisplayServer.is_touchscreen_available() else HELP_MOUSE
 
-# Saves where each of the player's soldiers is standing.
+# Saves where each of the player's soldiers is standing, with the army's makeup.
 func _save_formation() -> void:
+	var types: Array = []
 	var points: Array = []
 	for u in player_army.units:
+		types.append(u.unit_type)
 		points.append([u.global_position.x, u.global_position.y])
 	var file := FileAccess.open(FORMATION_PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify(points))
+		file.store_string(JSON.stringify({"types": types, "points": points}))
 
-# Puts the soldiers back where they stood when the last battle started.
+# Puts the soldiers back where they stood when the last battle started, as long
+# as the army has exactly the same makeup; otherwise the default layout is used.
 func _load_formation() -> void:
 	if not FileAccess.file_exists(FORMATION_PATH):
 		return
-	var points: Variant = JSON.parse_string(FileAccess.get_file_as_string(FORMATION_PATH))
-	if not (points is Array) or points.size() != player_army.units.size():
-		return  # missing, damaged, or from a different army size: use the default
-	var area := _player_half()
-	for i in points.size():
-		var p: Variant = points[i]
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FORMATION_PATH))
+	if not (data is Dictionary) or not data.has("types") or not data.has("points"):
+		return  # missing, damaged, or saved by an older version
+	var types: Array = []
+	for u in player_army.units:
+		types.append(u.unit_type)
+	var points: Variant = data["points"]
+	if data["types"] != types or not (points is Array) or points.size() != types.size():
+		return
+	for p: Variant in points:
 		if not (p is Array) or p.size() != 2:
 			return
+	var area := _player_half()
 	for i in points.size():
 		var p: Array = points[i]
 		player_army.units[i].global_position = Vector2(p[0], p[1]).clamp(area.position, area.end)
@@ -170,16 +177,12 @@ func _add_button(parent: Control, text: String, callback: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
-# Wider rows for bigger armies, so the ranks don't run off the screen.
-func _files_for(count: int) -> int:
-	return clampi(ceili(count / 4.0), FILES, 24)
-
 func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2, types: Array) -> Army:
 	var army := Army.new()
 	army.name = army_name
 	army.position = front
 	add_child(army)
-	army.spawn_formation(faction, facing, types, _files_for(types.size()), SPACING)
+	army.spawn_formation(faction, facing, types, SPACING)
 	return army
 
 func _unhandled_input(event: InputEvent) -> void:
