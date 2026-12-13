@@ -108,6 +108,9 @@ func _on_shop_deployed(purchases: Dictionary) -> void:
 			types.append(type_id)
 		money -= purchases[type_id] * Unit.TYPES[type_id]["cost"]
 	_update_money_label()
+	# Front-line troops first, so ranged units end up in the back ranks.
+	var order := Unit.TYPES.keys()
+	types.sort_custom(func(a, b): return order.find(a) < order.find(b))
 	GameState.troops = types.duplicate()  # the roster only grows: new recruits join the existing army
 	player_army.spawn_formation(Unit.Faction.PLAYER, Vector2.UP, types, _files_for(types.size()), SPACING)
 	_load_formation()  # same-sized army as last time: put it back where it stood

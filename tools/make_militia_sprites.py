@@ -58,3 +58,31 @@ d.line((1, 4, 1, 21), fill=(122, 84, 48, 255))
 d.point([(0, 8)], fill=T)
 d.polygon([(1, 0), (2, 4), (0, 4)], fill=(215, 218, 224, 255))
 sp.save(OUT + "spear.png")
+
+
+# ---------------------------------------------------------------------------
+# Archer: reuses the militia legs and clothes layers; own hooded head + bow.
+# ---------------------------------------------------------------------------
+OUT_A = "assets/archer/"
+ab = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(ab)
+HOOD, HOOD_D = (74, 112, 62, 255), (46, 76, 40, 255)
+d.ellipse((4, 0, 11, 7), fill=HOOD, outline=HOOD_D)            # hood
+d.rectangle((6, 3, 9, 6), fill=SKIN)                           # face opening
+d.point([(6, 4), (9, 4)], fill=DARK)                           # eyes
+d.point([(7, 6), (8, 6)], fill=SKIN_D)                         # mouth
+d.line((5, 7, 10, 7), fill=HOOD_D)                             # hood collar
+d.rectangle((0, 9, 1, 10), fill=SKIN, outline=SKIN_D)          # left hand
+d.rectangle((14, 9, 15, 10), fill=SKIN, outline=SKIN_D)        # right hand
+ab.save(OUT_A + "body.png")
+
+# bow, vertical, held at its middle (grip at y=12)
+bw = Image.new("RGBA", (5, 24), T)
+d = ImageDraw.Draw(bw)
+WOOD, STRING = (130, 88, 46, 255), (225, 225, 215, 255)
+arc = [(3, 1), (3, 2), (2, 3), (2, 4), (1, 5), (1, 6), (1, 7), (1, 8), (1, 9), (0, 10), (0, 11),
+       (0, 12), (0, 13), (0, 14), (1, 15), (1, 16), (1, 17), (1, 18), (1, 19), (2, 20), (2, 21), (3, 22)]
+for pt in arc:
+    bw.putpixel(pt, WOOD)
+d.line((3, 1, 3, 22), fill=STRING)                             # bowstring
+bw.save(OUT_A + "bow.png")

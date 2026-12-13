@@ -15,6 +15,17 @@ const TYPES := {
 		"reach": 36.0,         # centre-to-centre distance at which it can strike
 		"attack_cooldown": 0.8,
 	},
+	"archer": {
+		"name": "Archer",
+		"cost": 4,
+		"health": 6,
+		"attack": 2,
+		"radius": 14.0,
+		"speed": 55.0,
+		"reach": 230.0,        # shoots from far away
+		"attack_cooldown": 1.3,
+		"ranged": true,
+	},
 }
 
 const FACTION_COLORS := {
@@ -30,6 +41,14 @@ const SPRITES := {
 		"clothes": "res://assets/militia/clothes.png",
 		"body": "res://assets/militia/body.png",
 		"weapon": "res://assets/militia/spear.png",
+		"weapon_pivot": Vector2(-1.5, -14.0),  # texture point that sits in the hand
+	},
+	"archer": {
+		"legs": "res://assets/militia/legs.png",
+		"clothes": "res://assets/militia/clothes.png",
+		"body": "res://assets/archer/body.png",
+		"weapon": "res://assets/archer/bow.png",
+		"weapon_pivot": Vector2(-2.5, -12.0),
 	},
 }
 const SPRITE_SCALE := 2.0
@@ -96,7 +115,7 @@ func _build_sprites() -> void:
 	_weapon = Sprite2D.new()
 	_weapon.texture = load(paths["weapon"])
 	_weapon.centered = false
-	_weapon.offset = Vector2(-1.5, -14.0)   # pivot at the grip
+	_weapon.offset = paths["weapon_pivot"]   # pivot at the grip
 	_weapon.position = Vector2(13.0, -29.0) # the right hand
 	_weapon.scale = Vector2.ONE * SPRITE_SCALE
 	_visuals.add_child(_weapon)
@@ -119,9 +138,14 @@ func _update_visuals() -> void:
 	var bob := 0.0
 	if _velocity.length() > 8.0:
 		bob = -absf(sin(_time * 11.0 + _phase)) * 2.5
-	# Lunge toward the target and point the spear at it.
-	_visuals.position = _swing_dir * _lunge * 7.0 + Vector2(0, bob)
-	_weapon.rotation = lerp_angle(0.0, _swing_dir.angle() + PI / 2.0, _lunge)
+	if TYPES[unit_type].get("ranged", false):
+		# Archers recoil a little as they loose an arrow.
+		_visuals.position = -_swing_dir * _lunge * 3.0 + Vector2(0, bob)
+		_weapon.rotation = 0.0
+	else:
+		# Lunge toward the target and point the spear at it.
+		_visuals.position = _swing_dir * _lunge * 7.0 + Vector2(0, bob)
+		_weapon.rotation = lerp_angle(0.0, _swing_dir.angle() + PI / 2.0, _lunge)
 	# Brief white flash when hit.
 	_visuals.modulate = Color(1.8, 1.8, 1.8) if _hurt_flash > 0.0 else Color.WHITE
 
@@ -221,6 +245,14 @@ func _process(delta: float) -> void:
 func _strike(stats: Dictionary) -> void:
 	_lunge = 1.0
 	_cooldown = stats["attack_cooldown"] * _cooldown_mul * randf_range(0.85, 1.3)
+	if stats.get("ranged", false):
+		if _target != null and is_instance_valid(_target) and _target.alive:
+			var arrow := Arrow.new()
+			arrow.target = _target
+			arrow.damage = stats["attack"]
+			army.get_parent().add_child(arrow)
+			arrow.global_position = global_position + Vector2(0, -28)
+		return
 	if _target != null and is_instance_valid(_target) and _target.alive \
 			and global_position.distance_to(_target.global_position) <= stats["reach"] * 1.25:
 		_target.take_damage(stats["attack"], (_target.global_position - global_position).normalized())
