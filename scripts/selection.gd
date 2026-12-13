@@ -101,7 +101,8 @@ func _finish_drag(end: Vector2) -> void:
 	if mode == Mode.MOVE:
 		_issue_move(end)
 		return
-	var add := mode == Mode.MULTI or _additive() or (_touch and _drag_start.distance_to(end) < DRAG_THRESHOLD)
+	# A plain click or tap replaces the selection; only Ctrl/Cmd (or multi mode) adds to it.
+	var add := mode == Mode.MULTI or _additive()
 	var picked: Array[Unit] = []
 	if _drag_start.distance_to(end) < DRAG_THRESHOLD:
 		var best := _unit_at(end)

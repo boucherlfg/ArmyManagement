@@ -176,27 +176,61 @@ func _save_formation() -> void:
 	if file:
 		file.store_string(JSON.stringify({"types": types, "points": points}))
 
-# Puts the soldiers back where they stood when the last battle started, as long
-# as the army has exactly the same makeup; otherwise the default layout is used.
+# Puts the soldiers back where they stood when the last battle started. Each
+# type keeps its saved spots in order; any extra recruits of a type go to free
+# places near their default spot, so buying troops never scrambles the formation.
 func _load_formation() -> void:
 	if not FileAccess.file_exists(FORMATION_PATH):
 		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FORMATION_PATH))
 	if not (data is Dictionary) or not data.has("types") or not data.has("points"):
 		return  # missing, damaged, or saved by an older version
-	var types: Array = []
-	for u in player_army.units:
-		types.append(u.unit_type)
+	var saved_types: Variant = data["types"]
 	var points: Variant = data["points"]
-	if data["types"] != types or not (points is Array) or points.size() != types.size():
+	if not (saved_types is Array) or not (points is Array) or points.size() != saved_types.size():
 		return
-	for p: Variant in points:
+	var saved := {}   # type -> saved positions, in order
+	for i in points.size():
+		var p: Variant = points[i]
 		if not (p is Array) or p.size() != 2:
 			return
+		if not saved.has(saved_types[i]):
+			saved[saved_types[i]] = []
+		saved[saved_types[i]].append(Vector2(p[0], p[1]))
 	var area := _player_half()
-	for i in points.size():
-		var p: Array = points[i]
-		player_army.units[i].global_position = Vector2(p[0], p[1]).clamp(area.position, area.end)
+	var used := {}
+	var recruits: Array[Unit] = []
+	var placed: Array[Vector2] = []
+	for u in player_army.units:
+		var n: int = used.get(u.unit_type, 0)
+		used[u.unit_type] = n + 1
+		if saved.has(u.unit_type) and n < saved[u.unit_type].size():
+			u.global_position = (saved[u.unit_type][n] as Vector2).clamp(area.position, area.end)
+			placed.append(u.global_position)
+		else:
+			recruits.append(u)
+	# New recruits keep their default spot unless a veteran is standing there.
+	for u in recruits:
+		var home := u.global_position
+		var spot := home
+		var found := false
+		for row in 14:
+			for col in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]:
+				var candidate: Vector2 = (home + Vector2(col, row) * SPACING).clamp(area.position, area.end)
+				if _is_free(candidate, placed):
+					spot = candidate
+					found = true
+					break
+			if found:
+				break
+		u.global_position = spot
+		placed.append(spot)
+
+func _is_free(point: Vector2, others: Array[Vector2]) -> bool:
+	for o in others:
+		if o.distance_to(point) < SPACING * 0.9:
+			return false
+	return true
 
 # Where the player may send units: anywhere except the enemy's half.
 func _player_half() -> Rect2:
