@@ -152,13 +152,14 @@ const TYPES := {
 		"name": "Demon",
 		"hidden": true,
 		"cost": 0,
-		"health": 50,
-		"attack": 5,
+		"health": 140,
+		"attack": 10,
 		"radius": 22.0,
-		"speed": 64.0,
-		"reach": 48.0,
-		"attack_cooldown": 1.1,
+		"speed": 72.0,
+		"reach": 54.0,
+		"attack_cooldown": 0.85,
 		"no_corpse": true,
+		"ranged_damage_taken": 0.5,   # thick hide: arrows and fireballs do half damage
 	},
 	# Not sold in the shop: raised from corpses by necromancers.
 	"skeleton": {
