@@ -22,7 +22,8 @@ const ZOOM_STEP := 1.12
 var camera: Camera2D
 var _panning := false
 var money_label: Label
-var roster_label: Label
+var roster_box: VBoxContainer
+var fullscreen_button: Button
 
 const HELP_TOUCH := "Tap or drag to select. Use Multiselect to pick several,\nMove to send them somewhere. Then Start battle"
 const HELP_MOUSE := "Click / drag to select (Ctrl adds). Right-click to move.\nOr use the buttons below. Space starts the battle"
@@ -83,12 +84,11 @@ func _ready() -> void:
 	layer.add_child(money_label)
 
 	# The armies the player owns, under the money.
-	roster_label = Label.new()
-	roster_label.position = Vector2(16, 50)
-	roster_label.add_theme_font_size_override("font_size", 22)
-	roster_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	roster_label.add_theme_constant_override("outline_size", 5)
-	layer.add_child(roster_label)
+	roster_box = VBoxContainer.new()
+	roster_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	roster_box.position = Vector2(16, 50)
+	roster_box.add_theme_constant_override("separation", 0)
+	layer.add_child(roster_box)
 	player_army.unit_died.connect(func(_u): _update_roster_label())
 	_update_money_label()
 	message.text = "Army %d: %s  -  spend your money on troops" % [GameState.level + 1, Levels.describe(GameState.level)]
@@ -107,6 +107,15 @@ func _ready() -> void:
 	multi_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MULTI, on, move_button))
 	move_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MOVE, on, multi_button))
 	start_button = _add_button(bar, "Start battle", _start_battle)
+	# Fullscreen toggle, top right.
+	fullscreen_button = Button.new()
+	fullscreen_button.text = "Fullscreen"
+	fullscreen_button.focus_mode = Control.FOCUS_NONE
+	fullscreen_button.custom_minimum_size = Vector2(150, 44)
+	fullscreen_button.add_theme_font_size_override("font_size", 20)
+	fullscreen_button.pressed.connect(_toggle_fullscreen)
+	layer.add_child(fullscreen_button)
+	_layout_ui()
 	get_viewport().size_changed.connect(_layout_ui)  # the screen shape can change (e.g. rotating a phone)
 	bar.visible = false  # shown once the troops are deployed
 
@@ -253,10 +262,16 @@ func _start_battle() -> void:
 	message.text = "Battle!"
 	start_button.disabled = true
 
+func _toggle_fullscreen() -> void:
+	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	fullscreen_button.text = "Fullscreen" if full else "Exit fullscreen"
+
 # Keeps the HUD pinned to the screen edges when the visible area changes shape.
 func _layout_ui() -> void:
 	var size := get_viewport_rect().size
 	message.size = Vector2(size.x, 100)
+	fullscreen_button.position = Vector2(size.x - 150.0 - 16.0, 12.0)
 	bar.position = Vector2(16, size.y - BUTTON_BAR_HEIGHT + 14.0)
 	bar.size = Vector2(size.x - 32.0, 62.0)
 	if result_bar != null:
@@ -275,16 +290,39 @@ func _update_roster_label(pending: Dictionary = {}) -> void:
 	if deployed:
 		for u in player_army.units:
 			alive[u.base_type] = alive.get(u.base_type, 0) + 1
-	var lines: Array[String] = []
+	for child in roster_box.get_children():
+		child.queue_free()
+	var any := false
 	for type_id: String in Unit.TYPES:
 		if not total.has(type_id) or total[type_id] == 0:
 			continue
+		any = true
 		var name_text: String = Unit.TYPES[type_id]["name"]
+		var text := "%s: %d" % [name_text, total[type_id]]
 		if battle_started and not battle_over:
-			lines.append("%s: %d/%d" % [name_text, alive.get(type_id, 0), total[type_id]])
-		else:
-			lines.append("%s: %d" % [name_text, total[type_id]])
-	roster_label.text = "\n".join(lines) if not lines.is_empty() else "No troops yet"
+			text = "%s: %d/%d" % [name_text, alive.get(type_id, 0), total[type_id]]
+		# Clicking a type's line selects every unit of that type.
+		var line := Button.new()
+		line.text = text
+		line.flat = true
+		line.focus_mode = Control.FOCUS_NONE
+		line.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.disabled = not deployed
+		line.add_theme_font_size_override("font_size", 22)
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+			line.add_theme_color_override(state, Color("ffe066") if state == "font_hover_color" else Color.WHITE)
+		line.add_theme_color_override("font_outline_color", Color.BLACK)
+		line.add_theme_constant_override("outline_size", 5)
+		line.pressed.connect(func():
+			selection.select_type(type_id, selection.mode == Selection.Mode.MULTI or Input.is_key_pressed(KEY_CTRL)))
+		roster_box.add_child(line)
+	if not any:
+		var empty := Label.new()
+		empty.text = "No troops yet"
+		empty.add_theme_font_size_override("font_size", 22)
+		empty.add_theme_color_override("font_outline_color", Color.BLACK)
+		empty.add_theme_constant_override("outline_size", 5)
+		roster_box.add_child(empty)
 
 func _on_enemy_unit_died(_unit: Unit) -> void:
 	money += 1

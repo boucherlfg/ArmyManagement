@@ -40,7 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event.double_click and mode != Mode.MOVE:
 					var hit := _unit_at(get_global_mouse_position())
 					if hit != null:
-						_select_type(hit.unit_type, mode == Mode.MULTI or _additive())
+						select_type(hit.base_type, mode == Mode.MULTI or _additive())
 						_dragging = false
 						return
 				_dragging = true
@@ -66,10 +66,12 @@ func select_all() -> void:
 func clear_selection() -> void:
 	_set_selection([])
 
-func _select_type(unit_type: String, add: bool) -> void:
+# Selects every unit that was bought as `unit_type` (a dismounted rider still counts
+# as cavalry). With `add`, keeps the current selection too.
+func select_type(unit_type: String, add: bool = false) -> void:
 	var picked: Array[Unit] = []
 	for u in army.units:
-		if u.unit_type == unit_type:
+		if u.base_type == unit_type:
 			picked.append(u)
 	if add:
 		for u in _selected:
