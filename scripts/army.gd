@@ -8,6 +8,8 @@ var faction: Unit.Faction = Unit.Faction.PLAYER
 var units: Array[Unit] = []
 var enemy: Army
 var fighting := false
+var circles: Array[RitualCircle] = []   # summoning circles being chanted
+var forward := Vector2.UP       # the direction this army faces
 var bearers: Array[Unit] = []   # living flag bearers, whose auras buff nearby allies
 
 func _init() -> void:
@@ -25,6 +27,7 @@ func _init() -> void:
 # `unit_types` lists one entry per soldier; units are created in that order.
 func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array, spacing: float, health_mult: float = 1.0) -> void:
 	faction = p_faction
+	forward = facing
 	var side := facing.orthogonal()
 
 	var counts := {}
@@ -63,7 +66,7 @@ func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array
 		wing_edge += wing_files * spacing + spacing
 
 	# Support and ranged squads sit behind the infantry, one block each.
-	for back_type: String in ["bearer", "priest", "archer", "mage", "necromancer"]:
+	for back_type: String in ["bearer", "priest", "archer", "mage", "necromancer", "cultist"]:
 		var n := int(counts.get(back_type, 0))
 		if n == 0:
 			continue
@@ -101,6 +104,35 @@ func _block(count: int, files: int, centre_x: float, front_y: float, spacing: fl
 		var in_row := mini(files, count - row * files)
 		out.append(Vector2(centre_x + (col - (in_row - 1) / 2.0) * spacing, front_y + row * spacing))
 	return out
+
+# The circle a cultist should join: the nearest one with room, else a new one
+# started behind the line, clear of the others.
+func circle_for(unit: Unit) -> RitualCircle:
+	var best: RitualCircle = null
+	var best_d := 450.0
+	for c in circles:
+		if is_instance_valid(c) and c.has_room():
+			var d := unit.global_position.distance_to(c.global_position)
+			if d < best_d:
+				best_d = d
+				best = c
+	if best == null:
+		best = RitualCircle.new()
+		best.army = self
+		var pos := unit.global_position
+		for attempt in 12:
+			var clear := true
+			for c in circles:
+				if is_instance_valid(c) and c.global_position.distance_to(pos) < 160.0:
+					clear = false
+			if clear:
+				break
+			pos -= forward * 100.0   # slide further back
+		get_parent().add_child(best)
+		best.global_position = pos
+		circles.append(best)
+	best.join(unit)
+	return best
 
 # The wounded ally most worth healing: low on health and not too far away.
 func most_wounded(caller: Unit, max_distance: float) -> Unit:

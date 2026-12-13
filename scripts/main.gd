@@ -25,7 +25,7 @@ var _touches := {}               # finger index -> screen position, for pinch / 
 var _gesture_mid := Vector2.ZERO
 var _gesture_dist := 0.0
 var money_label: Label
-var roster_box: VBoxContainer
+var roster_box: VFlowContainer
 var fullscreen_button: Button
 
 const FORMATION_PATH := "user://formation.json"  # persists between runs (browser storage on the web)
@@ -88,10 +88,12 @@ func _ready() -> void:
 	layer.add_child(money_label)
 
 	# The armies the player owns, under the money.
-	roster_box = VBoxContainer.new()
+	roster_box = VFlowContainer.new()
 	roster_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	roster_box.position = Vector2(16, 52)
-	roster_box.add_theme_constant_override("separation", 6)
+	roster_box.add_theme_constant_override("v_separation", 6)
+	roster_box.add_theme_constant_override("h_separation", 6)
+	roster_box.size = Vector2(600, 520)   # a full list wraps into a second column
 	layer.add_child(roster_box)
 	player_army.unit_died.connect(func(_u): _update_roster_label())
 	_update_money_label()

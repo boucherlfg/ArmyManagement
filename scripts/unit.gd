@@ -122,6 +122,17 @@ const TYPES := {
 		"raises": "skeleton",
 		"raise_search": 500.0, # how far it will look for corpses
 	},
+	"cultist": {
+		"name": "Cultist",
+		"cost": 4,
+		"health": 6,
+		"attack": 0,
+		"radius": 14.0,
+		"speed": 50.0,
+		"reach": 40.0,
+		"attack_cooldown": 1.0,
+		"ritual": true,        # chants in a summoning circle instead of fighting
+	},
 	"catapult": {
 		"name": "Catapult",
 		"cost": 12,
@@ -135,6 +146,19 @@ const TYPES := {
 		"projectile": "boulder",
 		"splash": 50.0,        # radius of the blast
 		"no_corpse": true,     # a wrecked engine, not a body
+	},
+	# Not sold in the shop: summoned by a completed ritual.
+	"demon": {
+		"name": "Demon",
+		"hidden": true,
+		"cost": 0,
+		"health": 50,
+		"attack": 5,
+		"radius": 22.0,
+		"speed": 64.0,
+		"reach": 48.0,
+		"attack_cooldown": 1.1,
+		"no_corpse": true,
 	},
 	# Not sold in the shop: raised from corpses by necromancers.
 	"skeleton": {
@@ -231,6 +255,21 @@ const SPRITES := {
 		"weapon": "res://assets/necromancer/staff.png",
 		"weapon_pivot": Vector2(-2.5, -22.0),
 	},
+	"cultist": {
+		"legs": "res://assets/cultist/legs.png",
+		"clothes": "res://assets/cultist/clothes.png",
+		"clothes_shade": 0.45,
+		"body": "res://assets/cultist/body.png",
+		"hood": "res://assets/cultist/hood.png",
+	},
+	"demon": {
+		"legs": "res://assets/demon/legs.png",
+		"clothes": "res://assets/demon/clothes.png",
+		"body": "res://assets/demon/body.png",
+		"weapon": "res://assets/demon/blade.png",
+		"weapon_pivot": Vector2(-2.5, -20.0),
+		"weapon_pos": Vector2(24.0, -36.0),
+	},
 	"skeleton": {
 		"legs": "res://assets/skeleton/legs.png",
 		"clothes": "res://assets/skeleton/clothes.png",
@@ -278,6 +317,8 @@ var _swing_dir := Vector2.DOWN  # direction of the current attack
 var _hurt_flash := 0.0
 var _time := 0.0
 var _was_fighting := false
+var _circle: RitualCircle     # cultist: the summoning circle it chants in
+var _chanting := false
 var _corpse: Corpse           # necromancer: the corpse it is heading for
 var _heading := NAN          # hit-and-run units: the direction they are galloping in (radians)
 
@@ -466,6 +507,8 @@ func _process(delta: float) -> void:
 	_lunge = maxf(0.0, _lunge - delta * 5.0)
 	_update_visuals()
 	_update_buff()
+	if _chanting or _burn_time > 0.0:
+		_fx.queue_redraw()
 	if _burn_time > 0.0 or _burn_drawn:
 		_update_burn(delta)
 		if not alive:
@@ -496,6 +539,9 @@ func _process(delta: float) -> void:
 		return
 	if stats.has("raises"):
 		_necro_ai(delta, stats)
+		return
+	if stats.has("ritual"):
+		_ritual_ai(delta, stats)
 		return
 
 	# Stick with a target for a while rather than flipping every frame.
@@ -685,6 +731,32 @@ func _raise(corpse: Corpse, stats: Dictionary) -> void:
 	puff.global_position = corpse.global_position
 	corpse.consume()
 
+# Cultist: walk to a summoning circle and chant there.
+func _ritual_ai(delta: float, stats: Dictionary) -> void:
+	if _circle == null or not is_instance_valid(_circle) or not _circle.members.has(self):
+		_circle = army.circle_for(self)
+	var to := _circle.slot_position(self) - global_position
+	var desired := Vector2.ZERO
+	if to.length() > 6.0:
+		desired = to.normalized() * stats["speed"] * _speed_factor()
+	_velocity = _velocity.move_toward(desired, stats.get("accel", ACCEL) * delta)
+	_velocity += _separation() * 120.0 * delta
+	position += _velocity * delta
+
+func set_chanting(value: bool) -> void:
+	if _chanting != value:
+		_chanting = value
+		_fx.queue_redraw()
+
+# Consumed by a finished ritual: no corpse is left.
+func sacrifice() -> void:
+	if not alive:
+		return
+	alive = false
+	selected = false
+	army.on_unit_died(self)
+	queue_free()
+
 # Support units with nothing to do drift towards the nearest friendly soldier.
 func _stay_with_army(stats: Dictionary) -> Vector2:
 	var friend := army.nearest_ally(self)
@@ -748,6 +820,11 @@ func _draw() -> void:
 
 # Flames over a burning unit.
 func _draw_fx() -> void:
+	if _chanting:
+		# Pulsing red glow while chanting.
+		var pulse := 0.5 + 0.5 * sin(_time * 5.0 + _phase)
+		_fx.draw_arc(Vector2(0, -20), 14.0 + 4.0 * pulse, 0.0, TAU, 20, Color(1.0, 0.2, 0.25, 0.35 + 0.3 * pulse), 2.0)
+		_fx.draw_circle(Vector2(0, -56), 2.0 + pulse * 1.5, Color(1.0, 0.3, 0.3, 0.8))
 	if _burn_time <= 0.0:
 		return
 	for i in 5:

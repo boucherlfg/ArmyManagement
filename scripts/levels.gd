@@ -12,18 +12,19 @@ const HEALTH_PER_LEVEL := 0.0 # optional extra: tougher soldiers per level (0 = 
 # Types that appear from this level on (0 = the first army).
 const UNLOCK_LEVEL := {
 	"militia": 0, "archer": 1, "pikeman": 2, "cavalry": 3, "bearer": 3,
-	"heavy": 4, "priest": 4, "catapult": 5, "mage": 5, "necromancer": 6,
+	"heavy": 4, "priest": 4, "catapult": 5, "mage": 5, "necromancer": 6, "cultist": 4,
 }
 
 # How the computer likes to spend, as relative weights per unit type
 # (a type missing from a strategy is never bought by it).
 const STRATEGIES := {
 	"Balanced": {"militia": 4, "archer": 2.5, "pikeman": 1.5, "cavalry": 2, "heavy": 1.5, "catapult": 1,
-			"bearer": 1, "priest": 1, "mage": 1.2, "necromancer": 0.8},
+			"bearer": 1, "priest": 1, "mage": 1.2, "necromancer": 0.8, "cultist": 0.8},
 	"Horde": {"militia": 8, "archer": 1, "pikeman": 1, "cavalry": 1, "bearer": 1.5},
 	"Gunline": {"militia": 3, "archer": 5, "heavy": 1.5, "pikeman": 0.5, "catapult": 2.5, "mage": 2, "priest": 1},
 	"Cavalry rush": {"militia": 2, "archer": 1, "pikeman": 0.3, "cavalry": 6, "bearer": 1},
 	"Shield wall": {"militia": 2, "archer": 1.5, "pikeman": 3, "heavy": 4, "catapult": 1, "priest": 2, "bearer": 1.5},
+	"Cult": {"militia": 3, "cultist": 6, "archer": 1.5, "heavy": 2, "priest": 1},
 	"Dark arts": {"militia": 3, "archer": 1.5, "mage": 3, "necromancer": 3, "priest": 1},
 }
 

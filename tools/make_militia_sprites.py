@@ -491,3 +491,90 @@ for path, tinted in [("assets/necromancer/legs.png", False), ("assets/necromance
     layer = op(path)
     canvas.alpha_composite(tint_img(layer, (30, 50, 110)) if tinted else layer, (16, 16))
 canvas.save("assets/icons/necromancer.png")
+
+
+# ---------------------------------------------------------------------------
+# Cultist (16x24): tinted robe + tinted hood over a shadowed face with red eyes.
+# Demon (32x40): big red brute with horns, tinted loincloth/pauldrons, flaming blade.
+# ---------------------------------------------------------------------------
+cu_l = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(cu_l)
+d.rectangle((5, 22, 7, 23), fill=(40, 30, 40, 255))
+d.rectangle((9, 22, 11, 23), fill=(40, 30, 40, 255))
+cu_l.save("assets/cultist/legs.png")
+
+cu_c = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(cu_c)
+d.polygon([(4, 7), (11, 7), (14, 22), (1, 22)], fill=BASE, outline=OUTLINE)       # long robe
+d.rectangle((2, 8, 4, 12), fill=SHADE, outline=OUTLINE)                           # sleeves
+d.rectangle((11, 8, 13, 12), fill=SHADE, outline=OUTLINE)
+d.line((5, 15, 10, 15), fill=(120, 20, 30, 255))                                  # blood-red sash
+d.line((5, 8, 5, 20), fill=LIGHT)
+d.line((10, 9, 12, 20), fill=SHADE)
+cu_c.save("assets/cultist/clothes.png")
+
+cu_b = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(cu_b)
+d.ellipse((4, 1, 11, 8), fill=(24, 16, 24, 255))                                  # shadowed face
+d.point([(6, 4), (9, 4)], fill=(255, 40, 40, 255))                                # glowing eyes
+d.rectangle((0, 12, 1, 13), fill=(200, 170, 150, 255))                            # hands
+d.rectangle((14, 12, 15, 13), fill=(200, 170, 150, 255))
+cu_b.save("assets/cultist/body.png")
+
+cu_h = Image.new("RGBA", (16, 24), T)
+d = ImageDraw.Draw(cu_h)
+d.polygon([(8, 0), (13, 4), (13, 10), (3, 10), (3, 4)], fill=BASE, outline=OUTLINE)   # hood
+for x in range(5, 11):                                                            # open the face
+    for y in range(3, 9):
+        cu_h.putpixel((x, y), T)
+d.line((6, 1, 9, 1), fill=LIGHT)
+cu_h.save("assets/cultist/hood.png")
+
+canvas = Image.new("RGBA", (48, 48), T)
+for path, tinted in [("assets/cultist/legs.png", False), ("assets/cultist/clothes.png", True),
+                     ("assets/cultist/body.png", False), ("assets/cultist/hood.png", True)]:
+    layer = op(path)
+    canvas.alpha_composite(tint_img(layer, (50, 70, 130)) if tinted else layer, (16, 20))
+canvas.save("assets/icons/cultist.png")
+
+RED, RED_D, RED_L, HORN = (190, 45, 40, 255), (110, 18, 20, 255), (225, 90, 70, 255), (40, 30, 34, 255)
+dl = Image.new("RGBA", (32, 40), T)
+d = ImageDraw.Draw(dl)
+d.rectangle((9, 28, 14, 36), fill=RED, outline=RED_D)
+d.rectangle((18, 28, 23, 36), fill=RED, outline=RED_D)
+d.rectangle((8, 36, 14, 39), fill=HORN)
+d.rectangle((18, 36, 24, 39), fill=HORN)
+dl.save("assets/demon/legs.png")
+dc = Image.new("RGBA", (32, 40), T)
+d = ImageDraw.Draw(dc)
+d.polygon([(10, 24), (22, 24), (21, 31), (11, 31)], fill=BASE, outline=OUTLINE)   # loincloth (tinted)
+d.rectangle((2, 10, 8, 14), fill=BASE, outline=OUTLINE)                           # pauldrons (tinted)
+d.rectangle((23, 10, 29, 14), fill=BASE, outline=OUTLINE)
+d.line((11, 24, 21, 24), fill=LIGHT)
+dc.save("assets/demon/clothes.png")
+db = Image.new("RGBA", (32, 40), T)
+d = ImageDraw.Draw(db)
+d.rectangle((3, 14, 7, 25), fill=RED, outline=RED_D)                              # arms
+d.rectangle((24, 14, 28, 25), fill=RED, outline=RED_D)
+d.rectangle((2, 25, 8, 28), fill=RED_D)                                           # fists
+d.rectangle((23, 25, 29, 28), fill=RED_D)
+d.rectangle((8, 12, 23, 26), fill=RED, outline=RED_D)                             # torso
+d.line((15, 13, 15, 25), fill=RED_D)
+d.rectangle((9, 14, 14, 17), fill=RED_L)                                          # chest highlight
+d.rectangle((17, 14, 22, 17), fill=RED_L)
+d.line((10, 20, 21, 20), fill=RED_D)                                              # abs
+d.ellipse((10, 2, 21, 13), fill=RED, outline=RED_D)                               # head
+d.polygon([(10, 5), (8, 0), (13, 3)], fill=HORN)                                  # horns
+d.polygon([(21, 5), (23, 0), (18, 3)], fill=HORN)
+d.rectangle((12, 6, 14, 7), fill=(255, 220, 60, 255))                             # eyes
+d.rectangle((17, 6, 19, 7), fill=(255, 220, 60, 255))
+d.line((13, 11, 18, 11), fill=(255, 235, 200, 255))                               # fangs
+d.point([(13, 12), (18, 12)], fill=(255, 235, 200, 255))
+db.save("assets/demon/body.png")
+dw = Image.new("RGBA", (5, 28), T)
+d = ImageDraw.Draw(dw)
+d.polygon([(2, 0), (4, 4), (4, 18), (0, 18), (0, 4)], fill=(255, 120, 30, 255), outline=(120, 30, 10, 255))   # flaming blade
+d.line((2, 3, 2, 16), fill=(255, 225, 90, 255))
+d.rectangle((0, 18, 4, 19), fill=HORN)
+d.line((2, 20, 2, 27), fill=(70, 40, 30, 255))
+dw.save("assets/demon/blade.png")
