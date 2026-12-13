@@ -153,7 +153,7 @@ const TYPES := {
 		"hidden": true,
 		"cost": 0,
 		"health": 100,
-		"attack": 10,
+		"attack": 5,
 		"radius": 22.0,
 		"speed": 72.0,
 		"reach": 54.0,
@@ -162,6 +162,7 @@ const TYPES := {
 		"no_knockback": true,
 		"splash_fraction": 0.5,        # half the damage hits enemies next to the victim
 		"splash_radius": 55.0,
+		"splash_max_targets": 2,
 		"ranged_damage_taken": 0.5,   # thick hide: arrows and fireballs do half damage
 	},
 	# Not sold in the shop: raised from corpses by necromancers.
@@ -655,9 +656,14 @@ func _strike(stats: Dictionary) -> void:
 		# Big weapons splash part of the damage onto enemies standing next to the victim.
 		if stats.has("splash_fraction"):
 			var splash_damage := maxi(1, roundi(base_damage * multiplier * stats["splash_fraction"]))
-			for other in army.enemy.units.duplicate():
+			var neighbours: Array[Unit] = []
+			for other in army.enemy.units:
 				if other != victim and other.alive and other.global_position.distance_to(hit_pos) <= stats["splash_radius"]:
-					other.take_damage(splash_damage, (other.global_position - global_position).normalized())
+					neighbours.append(other)
+			neighbours.sort_custom(func(x: Unit, y: Unit) -> bool:
+				return x.global_position.distance_squared_to(hit_pos) < y.global_position.distance_squared_to(hit_pos))
+			for other in neighbours.slice(0, stats["splash_max_targets"]):   # only the closest few
+				other.take_damage(splash_damage, (other.global_position - global_position).normalized())
 			var sweep := BurstEffect.new()
 			sweep.radius = stats["splash_radius"]
 			sweep.tint = Color(1.0, 0.4, 0.2)
