@@ -159,6 +159,7 @@ const TYPES := {
 		"reach": 54.0,
 		"attack_cooldown": 1.5,
 		"no_corpse": true,
+		"no_knockback": true,
 		"ranged_damage_taken": 0.5,   # thick hide: arrows and fireballs do half damage
 	},
 	# Not sold in the shop: raised from corpses by necromancers.
@@ -798,7 +799,8 @@ func take_damage(amount: int, from_dir: Vector2 = Vector2.ZERO) -> void:
 		return
 	health -= amount
 	_hurt_flash = 0.12
-	_velocity += from_dir * 70.0  # small knockback
+	if not TYPES[unit_type].get("no_knockback", false):
+		_velocity += from_dir * 70.0  # small knockback
 	if health <= 0 and TYPES[unit_type].has("dismounts_into"):
 		_dismount()
 	elif health <= 0:
