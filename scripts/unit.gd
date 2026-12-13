@@ -160,6 +160,8 @@ const TYPES := {
 		"attack_cooldown": 1.5,
 		"no_corpse": true,
 		"no_knockback": true,
+		"splash_fraction": 0.5,        # half the damage hits enemies next to the victim
+		"splash_radius": 55.0,
 		"ranged_damage_taken": 0.5,   # thick hide: arrows and fireballs do half damage
 	},
 	# Not sold in the shop: raised from corpses by necromancers.
@@ -647,7 +649,20 @@ func _strike(stats: Dictionary) -> void:
 			and global_position.distance_to(_target.global_position) <= stats["reach"] * 1.25:
 		# Some weapons are especially good against certain unit types (pikes vs cavalry).
 		var multiplier: float = stats.get("bonus_vs", {}).get(_target.unit_type, 1.0)
-		_target.take_damage(roundi(base_damage * multiplier), (_target.global_position - global_position).normalized())
+		var hit_pos := _target.global_position
+		var victim := _target
+		victim.take_damage(roundi(base_damage * multiplier), (hit_pos - global_position).normalized())
+		# Big weapons splash part of the damage onto enemies standing next to the victim.
+		if stats.has("splash_fraction"):
+			var splash_damage := maxi(1, roundi(base_damage * multiplier * stats["splash_fraction"]))
+			for other in army.enemy.units.duplicate():
+				if other != victim and other.alive and other.global_position.distance_to(hit_pos) <= stats["splash_radius"]:
+					other.take_damage(splash_damage, (other.global_position - global_position).normalized())
+			var sweep := BurstEffect.new()
+			sweep.radius = stats["splash_radius"]
+			sweep.tint = Color(1.0, 0.4, 0.2)
+			army.get_parent().add_child(sweep)
+			sweep.global_position = hit_pos
 
 # Push away from anyone (friend or foe) that is too close.
 func _separation() -> Vector2:
