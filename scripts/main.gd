@@ -229,7 +229,8 @@ func _start_battle() -> void:
 	if not deployed or battle_started or battle_over:
 		return
 	battle_started = true
-	# Orders stay possible during the fight; only the selection is cleared.
+	# Orders stay possible during the fight, and now reach the enemy's half too.
+	selection.allowed_area = Rect2(-FIELD_LIMIT, -FIELD_LIMIT, FIELD_LIMIT * 2.0, FIELD_LIMIT * 2.0)
 	selection.clear_selection()
 	_save_formation()  # remember the formation the player went into battle with
 	player_army.fighting = true
