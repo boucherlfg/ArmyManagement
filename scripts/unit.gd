@@ -345,6 +345,9 @@ const BUFF_DAMAGE := 1.25
 const BUFF_ATTACK_SPEED := 1.25
 const BUFF_MOVE := 1.1
 const BURN_TICK := 1.0
+const FIRE_SPREAD_RANGE := 50.0     # how close a comrade must stand to catch fire
+const FIRE_SPREAD_CHANCE := 0.2     # per burning neighbour, per second
+const FIRE_SPREAD_DURATION := 3.0   # shorter than a direct fireball hit
 
 func setup(p_faction: Faction, p_type: String = "militia", health_mult: float = 1.0) -> void:
 	faction = p_faction
@@ -454,9 +457,18 @@ func _update_burn(delta: float) -> void:
 			take_damage(1)
 			if not alive:
 				return
+			_spread_fire()
 	elif _burn_drawn:
 		_burn_drawn = false   # the fire just went out
 	_fx.queue_redraw()
+
+# Each tick, flames may jump to comrades standing close by.
+func _spread_fire() -> void:
+	for u in army.units:
+		if u != self and u.alive and u._burn_time <= 0.0 \
+				and u.global_position.distance_to(global_position) <= FIRE_SPREAD_RANGE \
+				and randf() < FIRE_SPREAD_CHANCE:
+			u.ignite(FIRE_SPREAD_DURATION)
 
 func heal(amount: int) -> void:
 	if not alive:
