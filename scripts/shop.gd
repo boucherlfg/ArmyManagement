@@ -18,6 +18,8 @@ var counts: Dictionary = {}       # unit type -> how many bought this visit
 var _tiles: Dictionary = {}       # unit type -> {button, owned_label}
 var _money_label: Label
 var _deploy_button: Button
+var _undo_button: Button
+var _history: Array[String] = []   # purchases made this visit, newest last
 
 func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	money = p_money
@@ -58,7 +60,20 @@ func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	_deploy_button.custom_minimum_size = Vector2(0, 64)
 	_deploy_button.add_theme_font_size_override("font_size", 26)
 	_deploy_button.pressed.connect(func(): deployed.emit(counts.duplicate()))
-	box.add_child(_deploy_button)
+	_deploy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	_undo_button = Button.new()
+	_undo_button.text = "Undo"
+	_undo_button.focus_mode = Control.FOCUS_NONE
+	_undo_button.custom_minimum_size = Vector2(140, 64)
+	_undo_button.add_theme_font_size_override("font_size", 26)
+	_undo_button.pressed.connect(_undo)
+
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	buttons.add_child(_undo_button)
+	buttons.add_child(_deploy_button)
+	box.add_child(buttons)
 	_refresh()
 
 # One square button: the unit's icon, its price, and how many are owned in total.
@@ -131,10 +146,20 @@ func _buy(type_id: String) -> void:
 	if spent() + Unit.TYPES[type_id]["cost"] > money:
 		return
 	counts[type_id] += 1
+	_history.append(type_id)
+	_refresh()
+	changed.emit(counts.duplicate())
+
+# Takes back the most recent purchase of this visit (repeat to take back more).
+func _undo() -> void:
+	if _history.is_empty():
+		return
+	counts[_history.pop_back()] -= 1
 	_refresh()
 	changed.emit(counts.duplicate())
 
 func _refresh() -> void:
+	_undo_button.disabled = _history.is_empty()
 	var left := money - spent()
 	_money_label.text = "You have $%d to spend" % left
 	var total_units := 0
