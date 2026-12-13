@@ -658,7 +658,7 @@ func _leave_corpse() -> void:
 	corpse.rotation = PI / 2.0 if randf() < 0.5 else -PI / 2.0   # lying on its side
 	_visuals.modulate = Color.WHITE
 	_visuals.position = Vector2.ZERO
-	_visuals.reparent(corpse)
+	_visuals.reparent(corpse, false)   # keep the local transform, so it rotates with the corpse
 	corpse.settle()
 	queue_free()
 
