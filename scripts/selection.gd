@@ -109,9 +109,7 @@ func _finish_drag(end: Vector2) -> void:
 		if best == null:
 			if _touch and mode == Mode.SELECT:
 				_issue_move(end)       # on a phone, tapping the ground moves the selection
-			elif not add:
-				_set_selection([])     # click on empty ground deselects
-			return
+			return                     # clicking empty ground never deselects
 		if add and _selected.has(best):
 			var rest := _selected.duplicate()
 			rest.erase(best)
@@ -123,6 +121,8 @@ func _finish_drag(end: Vector2) -> void:
 		for u in army.units:
 			if rect.has_point(u.body_center()):
 				picked.append(u)
+		if picked.is_empty():
+			return                     # a box around nothing keeps the current selection
 	if add:
 		for u in _selected:
 			if not picked.has(u):
