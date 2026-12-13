@@ -97,3 +97,49 @@ for pt in arc:
     bw.putpixel(pt, WOOD)
 d.line((3, 1, 3, 22), fill=STRING)                             # bowstring
 bw.save(OUT_A + "bow.png")
+
+
+# ---------------------------------------------------------------------------
+# Cavalry: 20x28 front view. Horse (fixed colours), rider tunic + saddle
+# blanket (grayscale, tinted), rider head/hands. Uses the militia spear as a lance.
+# ---------------------------------------------------------------------------
+OUT_C = "assets/cavalry/"
+W, H = 20, 28
+HORSE, HORSE_D, HORSE_L = (140, 92, 52, 255), (92, 58, 32, 255), (166, 114, 68, 255)
+MANE, HOOF = (48, 34, 24, 255), (36, 28, 24, 255)
+
+hs = Image.new("RGBA", (W, H), T)
+d = ImageDraw.Draw(hs)
+d.ellipse((1, 13, 18, 24), fill=HORSE, outline=HORSE_D)          # body
+d.rectangle((4, 22, 6, 27), fill=HORSE, outline=HORSE_D)         # front legs
+d.rectangle((13, 22, 15, 27), fill=HORSE, outline=HORSE_D)
+d.rectangle((4, 26, 6, 27), fill=HOOF)
+d.rectangle((13, 26, 15, 27), fill=HOOF)
+d.ellipse((7, 15, 12, 25), fill=HORSE_L, outline=HORSE_D)        # head
+d.polygon([(7, 15), (8, 12), (9, 15)], fill=HORSE_D)             # ears
+d.polygon([(10, 15), (11, 12), (12, 15)], fill=HORSE_D)
+d.line((9, 14, 9, 17), fill=MANE)                                # mane / forelock
+d.line((10, 14, 10, 17), fill=MANE)
+d.point([(8, 22), (11, 22)], fill=HORSE_D)                       # nostrils
+d.point([(8, 18), (11, 18)], fill=MANE)                          # eyes
+hs.save(OUT_C + "legs.png")
+
+cl = Image.new("RGBA", (W, H), T)
+d = ImageDraw.Draw(cl)
+d.rectangle((2, 15, 4, 20), fill=SHADE, outline=OUTLINE)         # saddle blanket, left
+d.rectangle((15, 15, 17, 20), fill=SHADE, outline=OUTLINE)       # saddle blanket, right
+d.rectangle((4, 8, 6, 10), fill=SHADE, outline=OUTLINE)          # sleeves
+d.rectangle((13, 8, 15, 10), fill=SHADE, outline=OUTLINE)
+d.rectangle((6, 7, 13, 16), fill=BASE, outline=OUTLINE)          # tunic
+d.line((7, 14, 12, 14), fill=SHADE)
+d.line((7, 8, 7, 12), fill=LIGHT)
+cl.save(OUT_C + "clothes.png")
+
+bd = Image.new("RGBA", (W, H), T)
+d = ImageDraw.Draw(bd)
+d.ellipse((7, 0, 12, 7), fill=SKIN, outline=SKIN_D)              # head
+d.rectangle((7, 0, 12, 2), fill=HAIR)
+d.point([(8, 4), (11, 4)], fill=DARK)
+d.rectangle((2, 9, 3, 10), fill=SKIN, outline=SKIN_D)            # hands
+d.rectangle((16, 9, 17, 10), fill=SKIN, outline=SKIN_D)
+bd.save(OUT_C + "body.png")

@@ -15,6 +15,18 @@ const TYPES := {
 		"reach": 36.0,         # centre-to-centre distance at which it can strike
 		"attack_cooldown": 0.8,
 	},
+	"cavalry": {
+		"name": "Cavalry",
+		"cost": 5,
+		"health": 12,
+		"attack": 3,
+		"radius": 17.0,
+		"speed": 135.0,        # much faster than infantry
+		"accel": 420.0,        # quick to get going and to turn
+		"reach": 44.0,
+		"attack_cooldown": 1.4,
+		"hit_and_run": true,   # charge in, strike once, ride off, come back
+	},
 	"archer": {
 		"name": "Archer",
 		"cost": 5,
@@ -42,6 +54,14 @@ const SPRITES := {
 		"body": "res://assets/militia/body.png",
 		"weapon": "res://assets/militia/spear.png",
 		"weapon_pivot": Vector2(-1.5, -14.0),  # texture point that sits in the hand
+	},
+	"cavalry": {
+		"legs": "res://assets/cavalry/legs.png",   # the horse
+		"clothes": "res://assets/cavalry/clothes.png",
+		"body": "res://assets/cavalry/body.png",
+		"weapon": "res://assets/militia/spear.png",  # used as a lance
+		"weapon_pivot": Vector2(-1.5, -14.0),
+		"weapon_pos": Vector2(13.0, -37.0),          # the rider's right hand
 	},
 	"archer": {
 		"legs": "res://assets/militia/legs.png",
@@ -76,6 +96,7 @@ var _swing_dir := Vector2.DOWN  # direction of the current attack
 var _hurt_flash := 0.0
 var _time := 0.0
 var _was_fighting := false
+var _retreat_time := 0.0     # hit-and-run units: > 0 while riding away after a strike
 
 var selected := false
 var slot := Vector2.ZERO     # place in the army's original formation (used to re-form it)
@@ -84,6 +105,7 @@ var _order_pos := Vector2.ZERO
 var _order_timeout := 0.0    # gives up if blocked, so units never get stuck forever
 
 var _visuals: Node2D
+var _sprite_height := 48.0   # on-screen height of the sprite, for the health bar
 var _clothes: Sprite2D
 var _weapon: Sprite2D
 
@@ -117,7 +139,7 @@ func _build_sprites() -> void:
 	_weapon.texture = load(paths["weapon"])
 	_weapon.centered = false
 	_weapon.offset = paths["weapon_pivot"]   # pivot at the grip
-	_weapon.position = Vector2(13.0, -29.0) # the right hand
+	_weapon.position = paths.get("weapon_pos", Vector2(13.0, -29.0))  # the right hand
 	_weapon.scale = Vector2.ONE * SPRITE_SCALE
 	_visuals.add_child(_weapon)
 
@@ -132,7 +154,8 @@ func _build_sprites() -> void:
 func _add_layer(path: String) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = load(path)
-	sprite.offset = Vector2(0, -12)  # feet at the node's origin
+	sprite.offset = Vector2(0, -sprite.texture.get_height() / 2.0)  # feet at the node's origin
+	_sprite_height = sprite.texture.get_height() * SPRITE_SCALE
 	sprite.scale = Vector2.ONE * SPRITE_SCALE
 	_visuals.add_child(sprite)
 	return sprite
@@ -167,6 +190,7 @@ func order_move(dest: Vector2) -> void:
 	has_order = true
 	_order_pos = dest
 	_windup = -1.0
+	_retreat_time = 0.0
 	_target = null
 	var stats: Dictionary = TYPES[unit_type]
 	_order_timeout = global_position.distance_to(dest) / (stats["speed"] * 0.7) + 3.0
@@ -180,7 +204,7 @@ func _follow_order(delta: float) -> void:
 		has_order = false
 		return
 	var speed: float = stats["speed"] * _speed_mul * minf(1.0, dist / 30.0 + 0.2)
-	_velocity = _velocity.move_toward(to / dist * speed, ACCEL * delta)
+	_velocity = _velocity.move_toward(to / dist * speed, stats.get("accel", ACCEL) * delta)
 	_velocity += _separation() * 240.0 * delta
 	position += _velocity * delta
 
@@ -225,23 +249,40 @@ func _process(delta: float) -> void:
 	var dir := to_target / maxf(dist, 0.001)
 
 
+	var accel: float = stats.get("accel", ACCEL)
+	var hit_and_run: bool = stats.get("hit_and_run", false)
+
+	if hit_and_run and _retreat_time > 0.0:
+		# Riding away after a strike, curving a little so it doesn't back off in a line.
+		_retreat_time -= delta
+		var away := (-dir).rotated(sin(_time * 3.0 + _phase) * 0.35)
+		_velocity = _velocity.move_toward(away * stats["speed"] * _speed_mul, accel * delta)
 	# Swing in progress: strike lands when the wind-up finishes.
-	if _windup >= 0.0:
+	elif _windup >= 0.0:
 		_windup -= delta
 		_lunge = 1.0 - clampf(_windup / WINDUP_TIME, 0.0, 1.0)
 		if _windup < 0.0:
 			_strike(stats)
 		_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
 	elif dist <= stats["reach"]:
-		_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
-		if _cooldown <= 0.0:
-			_windup = WINDUP_TIME * randf_range(0.8, 1.3)
-			_swing_dir = dir
+		if hit_and_run:
+			# Strike on the move, then ride off. Too soon for another blow: back off.
+			if _cooldown <= 0.0:
+				_swing_dir = dir
+				_strike(stats)
+				_retreat_time = randf_range(0.9, 1.4)
+			else:
+				_retreat_time = 0.35
+		else:
+			_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
+			if _cooldown <= 0.0:
+				_windup = WINDUP_TIME * randf_range(0.8, 1.3)
+				_swing_dir = dir
 	else:
 		# Advance with a slight weaving so the line isn't a rigid march.
 		var weave := dir.rotated(sin(_time * 2.3 + _phase) * 0.18)
 		var desired: Vector2 = weave * stats["speed"] * _speed_mul
-		_velocity = _velocity.move_toward(desired, ACCEL * delta)
+		_velocity = _velocity.move_toward(desired, accel * delta)
 
 	_velocity += _separation() * 240.0 * delta
 	position += _velocity * delta
@@ -300,6 +341,6 @@ func _draw() -> void:
 	var max_hp: int = TYPES[unit_type]["health"]
 	if health < max_hp:
 		var w := r * 2.0
-		var top := -SPRITE_SCALE * 24.0 - 8.0
+		var top := -_sprite_height - 8.0
 		draw_rect(Rect2(-r, top, w, 4), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(-r, top, w * float(health) / max_hp, 4), Color("5fd35f"))

@@ -226,16 +226,8 @@ func _start_battle() -> void:
 	if not deployed or battle_started or battle_over:
 		return
 	battle_started = true
-	# The move phase is over: stop any marching soldiers where they stand and
-	# lock out further orders.
-	selection.can_move = false
+	# Orders stay possible during the fight; only the selection is cleared.
 	selection.clear_selection()
-	for u in player_army.units:
-		u.has_order = false
-	if selection.mode == Selection.Mode.MOVE:
-		selection.mode = Selection.Mode.SELECT
-	move_button.set_pressed_no_signal(false)
-	move_button.disabled = true
 	_save_formation()  # remember the formation the player went into battle with
 	player_army.fighting = true
 	computer_army.fighting = true

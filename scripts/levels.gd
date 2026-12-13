@@ -6,15 +6,15 @@ const TABLE := [
 	{"militia": 5},
 	{"militia": 6, "archer": 2},
 	{"militia": 10, "archer": 4},
-	{"militia": 14, "archer": 8},
-	{"militia": 18, "archer": 12},
+	{"militia": 14, "archer": 8, "cavalry": 4},
+	{"militia": 18, "archer": 12, "cavalry": 8},
 ]
 
 static func composition(level: int) -> Dictionary:
 	if level < TABLE.size():
 		return TABLE[level]
 	var extra := level - TABLE.size() + 1
-	return {"militia": 18 + 5 * extra, "archer": 12 + 4 * extra}
+	return {"militia": 18 + 5 * extra, "archer": 12 + 4 * extra, "cavalry": 8 + 3 * extra}
 
 # One entry per soldier, front-line types first.
 static func roster(level: int) -> Array:
