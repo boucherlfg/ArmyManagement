@@ -102,12 +102,13 @@ func _ready() -> void:
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _on_shop_deployed(purchases: Dictionary) -> void:
-	var types: Array = GameState.troops.duplicate()  # survivors of earlier fights join the new recruits
+	var types: Array = GameState.troops.duplicate()  # everyone bought in earlier rounds is still here
 	for type_id: String in purchases:
 		for i in purchases[type_id]:
 			types.append(type_id)
 		money -= purchases[type_id] * Unit.TYPES[type_id]["cost"]
 	_update_money_label()
+	GameState.troops = types.duplicate()  # the roster only grows: new recruits join the existing army
 	player_army.spawn_formation(Unit.Faction.PLAYER, Vector2.UP, types, _files_for(types.size()), SPACING)
 	_load_formation()  # same-sized army as last time: put it back where it stood
 	shop.get_parent().queue_free()
@@ -225,25 +226,12 @@ func _on_defeated(army: Army) -> void:
 	computer_army.fighting = false
 	var won := army == computer_army
 
-	# Carry the money and the survivors over to the next fight.
+	# Carry the money over. The army itself is kept as bought: soldiers who fell
+	# in this fight are back for the next one.
 	GameState.money = money
-	GameState.troops = []
-	for u in player_army.units:
-		GameState.troops.append(u.unit_type)
 	if won:
 		GameState.fights_won += 1
-
-	var cheapest := 1000000
-	for type_id: String in Unit.TYPES:
-		cheapest = mini(cheapest, Unit.TYPES[type_id]["cost"])
-	if GameState.troops.is_empty() and money < cheapest:
-		# Wiped out and can't afford a single soldier: start a new run.
-		GameState.reset()
-		message.text = "Game over! Tap, click or press a key to start again"
-	elif won:
-		message.text = "Victory! You have $%d. Tap, click or press a key to return to the shop" % money
-	else:
-		message.text = "Defeat! You have $%d. Tap, click or press a key to return to the shop" % money
+	message.text = ("Victory! " if won else "Defeat! ") + "You have $%d. Tap, click or press a key to return to the shop" % money
 
 func _draw() -> void:
 	draw_rect(get_viewport_rect(), PLAIN_COLOR)

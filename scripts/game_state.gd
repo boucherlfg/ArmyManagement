@@ -5,7 +5,7 @@ class_name GameState
 const START_MONEY := 40
 
 static var money: int = START_MONEY
-static var troops: Array = []   # unit type of every surviving soldier
+static var troops: Array = []   # unit type of every soldier the player owns (casualties come back)
 static var fights_won := 0
 
 static func reset() -> void:
