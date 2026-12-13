@@ -120,7 +120,7 @@ func _ready() -> void:
 	bar.visible = false  # shown once the troops are deployed
 
 	shop = Shop.new()
-	shop.setup(money, GameState.troops.size(), "Army %d - %s" % [GameState.level + 1, Levels.describe(GameState.level)])
+	shop.setup(money, GameState.troops.size())
 	shop.deployed.connect(_on_shop_deployed)
 	shop.changed.connect(func(counts): _update_roster_label(counts))
 	_update_roster_label()
