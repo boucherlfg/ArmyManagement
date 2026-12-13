@@ -44,6 +44,11 @@ func _ready() -> void:
 	var centre_x := size.x / 2.0
 
 	RenderingServer.set_default_clear_color(PLAIN_COLOR)  # grass past the field's edge when zoomed out
+	var ground := Ground.new()
+	ground.base_color = PLAIN_COLOR
+	ground.z_index = -100  # behind everything
+	add_child(ground)
+
 	camera = Camera2D.new()
 	camera.position = size / 2.0
 	add_child(camera)
