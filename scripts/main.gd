@@ -90,7 +90,7 @@ func _ready() -> void:
 	# The armies the player owns, under the money.
 	roster_box = VBoxContainer.new()
 	roster_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	roster_box.position = Vector2(16, 50)
+	roster_box.position = Vector2(16, 52)
 	roster_box.add_theme_constant_override("separation", 6)
 	layer.add_child(roster_box)
 	player_army.unit_died.connect(func(_u): _update_roster_label())
@@ -120,15 +120,23 @@ func _ready() -> void:
 	bar.visible = false  # shown once the troops are deployed
 
 	shop = Shop.new()
-	shop.setup(money, GameState.troops.size())
+	var owned := {}
+	for t in GameState.troops:
+		owned[t] = owned.get(t, 0) + 1
+	shop.setup(money, owned)
 	shop.deployed.connect(_on_shop_deployed)
-	shop.changed.connect(func(counts): _update_roster_label(counts))
+	shop.changed.connect(_on_shop_changed)
 	_update_roster_label()
 	var centre := CenterContainer.new()
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	centre.add_child(shop)
 	layer.add_child(centre)
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+# Live feedback while buying: the money and the roster update with every purchase.
+func _on_shop_changed(counts: Dictionary) -> void:
+	money_label.text = "$%d" % (money - shop.spent())
+	_update_roster_label(counts)
 
 func _on_shop_deployed(purchases: Dictionary) -> void:
 	var types: Array = GameState.troops.duplicate()  # everyone bought in earlier rounds is still here
@@ -326,24 +334,25 @@ func _update_roster_label(pending: Dictionary = {}) -> void:
 			alive[u.base_type] = alive.get(u.base_type, 0) + 1
 	for child in roster_box.get_children():
 		child.queue_free()
-	var any := false
 	for type_id: String in Unit.TYPES:
 		if not total.has(type_id) or total[type_id] == 0:
 			continue
-		any = true
-		var name_text: String = Unit.TYPES[type_id]["name"]
-		var text := "%s: %d" % [name_text, total[type_id]]
+		var text := "%d" % total[type_id]
 		if battle_started and not battle_over:
-			text = "%s: %d/%d" % [name_text, alive.get(type_id, 0), total[type_id]]
+			text = "%d/%d" % [alive.get(type_id, 0), total[type_id]]
 		# Clicking a type's line selects every unit of that type, so it looks like a button.
 		var line := Button.new()
 		line.text = text
+		line.icon = Unit.icon(type_id)
+		line.tooltip_text = Unit.TYPES[type_id]["name"]
+		line.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		line.focus_mode = Control.FOCUS_NONE
 		line.disabled = not deployed
 		line.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		line.custom_minimum_size = Vector2(190, 40)
+		line.custom_minimum_size = Vector2(124, 52)
 		line.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		line.add_theme_font_size_override("font_size", 22)
+		line.add_theme_font_size_override("font_size", 24)
+		line.add_theme_constant_override("icon_max_width", 48)
 		line.add_theme_stylebox_override("normal", _roster_style(Color(0.06, 0.08, 0.1, 0.78), Color(1, 1, 1, 0.55)))
 		line.add_theme_stylebox_override("hover", _roster_style(Color(0.2, 0.18, 0.05, 0.9), Color("ffe066")))
 		line.add_theme_stylebox_override("pressed", _roster_style(Color("ffe066"), Color.WHITE))
@@ -353,13 +362,6 @@ func _update_roster_label(pending: Dictionary = {}) -> void:
 		line.pressed.connect(func():
 			selection.select_type(type_id, Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)))
 		roster_box.add_child(line)
-	if not any:
-		var empty := Label.new()
-		empty.text = "No troops yet"
-		empty.add_theme_font_size_override("font_size", 22)
-		empty.add_theme_color_override("font_outline_color", Color.BLACK)
-		empty.add_theme_constant_override("outline_size", 5)
-		roster_box.add_child(empty)
 
 func _on_enemy_unit_died(_unit: Unit) -> void:
 	money += 1

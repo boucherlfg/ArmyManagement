@@ -1,26 +1,31 @@
 class_name Shop
 extends PanelContainer
-## The pre-battle shop: press a unit's button to buy one, then press Deploy.
-## Emits `deployed` with {unit_type: count}, and `changed` after every purchase.
+## The pre-battle shop: a grid of square unit tiles. Press a tile to buy one of
+## that unit; each tile shows its price and how many of that unit you own in
+## total. Then press Deploy. Emits `changed` after every purchase and `deployed`
+## with {unit_type: count bought}.
 
 signal deployed(purchases: Dictionary)
 signal changed(purchases: Dictionary)
 
+const TILE_SIZE := 136.0
+const COLUMNS := 3
+
 var money := 0
-var existing := 0                 # soldiers already in the army from earlier fights
+var owned: Dictionary = {}        # unit type -> how many the player already had
 var counts: Dictionary = {}       # unit type -> how many bought this visit
-var _rows: Dictionary = {}        # unit type -> {button, count}
+var _tiles: Dictionary = {}       # unit type -> {button, owned_label}
 var _money_label: Label
 var _deploy_button: Button
 
-func setup(p_money: int, p_existing: int = 0) -> void:
+func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	money = p_money
-	existing = p_existing
+	owned = p_owned
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.09, 0.1, 0.13, 0.94)
 	style.set_corner_radius_all(14)
-	style.set_content_margin_all(24)
+	style.set_content_margin_all(22)
 	style.border_color = Color("ffe066")
 	style.set_border_width_all(3)
 	add_theme_stylebox_override("panel", style)
@@ -33,29 +38,18 @@ func setup(p_money: int, p_existing: int = 0) -> void:
 	_money_label = _label("", 26, Color.WHITE)
 	box.add_child(_money_label)
 
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	box.add_child(grid)
+
 	for type_id: String in Unit.TYPES:
 		var stats: Dictionary = Unit.TYPES[type_id]
 		if stats.get("hidden", false):
 			continue   # not for sale
 		counts[type_id] = 0
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		box.add_child(row)
-
-		# One button per unit type: each press buys one.
-		var buy := Button.new()
-		buy.text = "Buy %s  ($%d)" % [stats["name"], stats["cost"]]
-		buy.focus_mode = Control.FOCUS_NONE
-		buy.custom_minimum_size = Vector2(300, 56)
-		buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		buy.add_theme_font_size_override("font_size", 26)
-		buy.pressed.connect(func(): _buy(type_id))
-		row.add_child(buy)
-
-		var count_label := _label("", 26, Color.WHITE)
-		count_label.custom_minimum_size = Vector2(70, 0)
-		row.add_child(count_label)
-		_rows[type_id] = {"button": buy, "count": count_label}
+		_add_tile(grid, type_id, stats)
 
 	_deploy_button = Button.new()
 	_deploy_button.text = "Deploy troops"
@@ -65,6 +59,52 @@ func setup(p_money: int, p_existing: int = 0) -> void:
 	_deploy_button.pressed.connect(func(): deployed.emit(counts.duplicate()))
 	box.add_child(_deploy_button)
 	_refresh()
+
+# One square button: the unit's icon, its price, and how many are owned in total.
+func _add_tile(grid: GridContainer, type_id: String, stats: Dictionary) -> void:
+	var tile := Button.new()
+	tile.focus_mode = Control.FOCUS_NONE
+	tile.custom_minimum_size = Vector2(TILE_SIZE, TILE_SIZE)
+	tile.tooltip_text = stats["name"]
+	tile.add_theme_stylebox_override("normal", _tile_style(Color(0.16, 0.18, 0.23), Color(1, 1, 1, 0.35)))
+	tile.add_theme_stylebox_override("hover", _tile_style(Color(0.24, 0.24, 0.2), Color("ffe066")))
+	tile.add_theme_stylebox_override("pressed", _tile_style(Color(0.4, 0.36, 0.14), Color.WHITE))
+	tile.add_theme_stylebox_override("disabled", _tile_style(Color(0.12, 0.13, 0.16), Color(1, 1, 1, 0.15)))
+	tile.pressed.connect(func(): _buy(type_id))
+	grid.add_child(tile)
+
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	tile.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 2)
+	margin.add_child(column)
+
+	var icon := TextureRect.new()
+	icon.texture = Unit.icon(type_id)
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(icon)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(row)
+	var price := _label("$%d" % stats["cost"], 24, Color("ffe066"))
+	price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(price)
+	var owned_label := _label("", 24, Color.WHITE)
+	owned_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(owned_label)
+	_tiles[type_id] = {"button": tile, "owned": owned_label}
 
 func spent() -> int:
 	var total := 0
@@ -83,12 +123,23 @@ func _refresh() -> void:
 	var left := money - spent()
 	_money_label.text = "You have $%d to spend" % left
 	var total_units := 0
-	for type_id: String in counts:
-		total_units += counts[type_id]
-		var row: Dictionary = _rows[type_id]
-		row["count"].text = "x %d" % counts[type_id]
-		row["button"].disabled = left < Unit.TYPES[type_id]["cost"]
-	_deploy_button.disabled = total_units + existing == 0
+	for type_id: String in _tiles:
+		var total: int = owned.get(type_id, 0) + counts[type_id]
+		total_units += total
+		var tile: Dictionary = _tiles[type_id]
+		tile["owned"].text = "x%d" % total   # everything of this type the player owns
+		var affordable: bool = left >= Unit.TYPES[type_id]["cost"]
+		tile["button"].disabled = not affordable
+		tile["button"].modulate = Color.WHITE if affordable else Color(1, 1, 1, 0.55)
+	_deploy_button.disabled = total_units == 0
+
+func _tile_style(fill: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	return style
 
 func _label(text: String, size: int, color: Color) -> Label:
 	var label := Label.new()

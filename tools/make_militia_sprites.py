@@ -243,3 +243,47 @@ d.polygon([(10, 1), (17, 1), (16, 4), (11, 4)], fill=WOOD_D, outline=(52, 36, 22
 d.ellipse((12, 0, 15, 2), fill=(120, 120, 124, 255))                 # loaded stone
 d.rectangle((12, 13, 15, 15), fill=WOOD_D)                           # pivot
 cb.save("assets/catapult/body.png")
+
+
+# ---------------------------------------------------------------------------
+# UI icons: each unit type composited (player blue) onto a 48x48 canvas.
+# ---------------------------------------------------------------------------
+def tint_img(img, col):
+    t = Image.new("RGBA", img.size)
+    src, dst = img.load(), t.load()
+    for x in range(img.size[0]):
+        for y in range(img.size[1]):
+            r, g, b, a = src[x, y]
+            dst[x, y] = (r * col[0] // 255, g * col[1] // 255, b * col[2] // 255, a)
+    return t
+
+BLUE = (58, 111, 216)
+def op(path):
+    return Image.open(path).convert("RGBA")
+
+# type: (layers bottom->top as (path, tinted?, darker?), weapon (path, pivot_x, pivot_y, hand_x, hand_y) or None,
+#        sprite size, where the sprite's top-left goes on the 48x48 canvas, weapon is drawn under the tunic)
+ICON_DEFS = {
+    "militia": ([("assets/militia/legs.png", False), ("assets/militia/clothes.png", True), ("assets/militia/body.png", False)],
+                ("assets/militia/sword.png", 1.5, 11, 14.5, 9.5), (16, 24), (16, 20)),
+    "pikeman": ([("assets/militia/legs.png", False), ("assets/militia/clothes.png", True), ("assets/pikeman/body.png", False)],
+                ("assets/pikeman/pike.png", 1.5, 24, 14.5, 9.5), (16, 24), (16, 20)),
+    "heavy": ([("assets/militia/legs.png", False), ("assets/heavy/clothes.png", True), ("assets/heavy/body.png", False), ("assets/heavy/shield.png", True)],
+              ("assets/militia/sword.png", 1.5, 11, 14.5, 9.5), (16, 24), (16, 20)),
+    "cavalry": ([("assets/cavalry/legs.png", False), ("assets/cavalry/clothes.png", True), ("assets/cavalry/body.png", False)],
+                ("assets/militia/spear.png", 1.5, 14, 16.5, 9.5), (20, 28), (14, 18)),
+    "archer": ([("assets/militia/legs.png", False), ("assets/militia/clothes.png", True), ("assets/archer/body.png", False), ("assets/archer/hood.png", True)],
+               ("assets/archer/bow.png", 2.5, 12, 14.5, 9.5), (16, 24), (16, 20)),
+    "catapult": ([("assets/catapult/legs.png", False), ("assets/catapult/clothes.png", True), ("assets/catapult/body.png", False)],
+                 None, (28, 22), (10, 20)),
+}
+for name, (layers, weapon, size, origin) in ICON_DEFS.items():
+    canvas = Image.new("RGBA", (48, 48), T)
+    if weapon:
+        path, px, py, hx, hy = weapon
+        w = op(path)
+        canvas.alpha_composite(w, (int(origin[0] + hx - px), int(origin[1] + hy - py)))
+    for path, tinted in layers:
+        layer = op(path)
+        canvas.alpha_composite(tint_img(layer, BLUE) if tinted else layer, origin)
+    canvas.save(f"assets/icons/{name}.png")

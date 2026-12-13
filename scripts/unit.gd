@@ -150,6 +150,10 @@ const SPRITES := {
 }
 const SPRITE_SCALE := 2.0
 
+# A small picture of a unit type, for menus and lists.
+static func icon(type_id: String) -> Texture2D:
+	return load("res://assets/icons/%s.png" % type_id)
+
 var faction: Faction = Faction.PLAYER
 var unit_type: String = "militia"
 var base_type: String = "militia"   # what it was bought as (stays the same if it dismounts)
