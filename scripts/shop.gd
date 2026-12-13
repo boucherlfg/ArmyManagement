@@ -6,13 +6,15 @@ extends PanelContainer
 signal deployed(purchases: Dictionary)
 
 var money := 0
+var existing := 0                 # soldiers already in the army from earlier fights
 var counts: Dictionary = {}       # unit type -> how many bought
 var _rows: Dictionary = {}        # unit type -> {count, plus, minus}
 var _money_label: Label
 var _deploy_button: Button
 
-func setup(p_money: int) -> void:
+func setup(p_money: int, p_existing: int = 0) -> void:
 	money = p_money
+	existing = p_existing
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.09, 0.1, 0.13, 0.94)
@@ -29,6 +31,8 @@ func setup(p_money: int) -> void:
 	box.add_child(_label("Shop", 36, Color("ffe066")))
 	_money_label = _label("", 26, Color.WHITE)
 	box.add_child(_money_label)
+	if existing > 0:
+		box.add_child(_label("Your army: %d soldiers" % existing, 22, Color("9fd3ff")))
 
 	for type_id: String in Unit.TYPES:
 		var stats: Dictionary = Unit.TYPES[type_id]
@@ -86,7 +90,7 @@ func _refresh() -> void:
 		row["count"].text = str(counts[type_id])
 		row["plus"].disabled = left < Unit.TYPES[type_id]["cost"]
 		row["minus"].disabled = counts[type_id] == 0
-	_deploy_button.disabled = total_units == 0
+	_deploy_button.disabled = total_units + existing == 0
 
 func _label(text: String, size: int, color: Color) -> Label:
 	var label := Label.new()

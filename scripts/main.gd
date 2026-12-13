@@ -2,7 +2,6 @@ extends Node2D
 
 const PLAIN_COLOR := Color("7fae5a")
 const FILES := 10
-const START_MONEY := 40
 const ENEMY_COUNT := 40  # the first fight is deliberately lopsided
 const SPACING := 42.0
 
@@ -12,7 +11,7 @@ var message: Label
 var battle_started := false
 var battle_over := false
 var can_restart := false  # short delay so a mashed tap doesn't skip the result
-var money := START_MONEY
+var money := GameState.money
 var deployed := false     # shop finished and the player's troops are on the field
 var bar: HBoxContainer
 var shop: Shop
@@ -74,6 +73,8 @@ func _ready() -> void:
 	layer.add_child(money_label)
 	_update_money_label()
 	message.text = "Spend your money on troops. You will face %d enemy soldiers!" % ENEMY_COUNT
+	if GameState.fights_won > 0:
+		message.text = "Fight %d. " % (GameState.fights_won + 1) + message.text
 
 	# On-screen buttons so everything is playable on a phone.
 	bar = HBoxContainer.new()
@@ -92,7 +93,7 @@ func _ready() -> void:
 	bar.visible = false  # shown once the troops are deployed
 
 	shop = Shop.new()
-	shop.setup(money)
+	shop.setup(money, GameState.troops.size())
 	shop.deployed.connect(_on_shop_deployed)
 	var centre := CenterContainer.new()
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -101,13 +102,13 @@ func _ready() -> void:
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _on_shop_deployed(purchases: Dictionary) -> void:
-	var types: Array = []
+	var types: Array = GameState.troops.duplicate()  # survivors of earlier fights join the new recruits
 	for type_id: String in purchases:
 		for i in purchases[type_id]:
 			types.append(type_id)
 		money -= purchases[type_id] * Unit.TYPES[type_id]["cost"]
 	_update_money_label()
-	player_army.spawn_formation(Unit.Faction.PLAYER, Vector2.UP, types, FILES, SPACING)
+	player_army.spawn_formation(Unit.Faction.PLAYER, Vector2.UP, types, _files_for(types.size()), SPACING)
 	_load_formation()  # same-sized army as last time: put it back where it stood
 	shop.get_parent().queue_free()
 	bar.visible = true
@@ -157,12 +158,16 @@ func _add_button(parent: Control, text: String, callback: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
+# Wider rows for bigger armies, so the ranks don't run off the screen.
+func _files_for(count: int) -> int:
+	return clampi(ceili(count / 4.0), FILES, 24)
+
 func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2, types: Array) -> Army:
 	var army := Army.new()
 	army.name = army_name
 	army.position = front
 	add_child(army)
-	army.spawn_formation(faction, facing, types, FILES, SPACING)
+	army.spawn_formation(faction, facing, types, _files_for(types.size()), SPACING)
 	return army
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -219,7 +224,26 @@ func _on_defeated(army: Army) -> void:
 	player_army.fighting = false
 	computer_army.fighting = false
 	var won := army == computer_army
-	message.text = ("Victory! " if won else "Defeat! ") + "Tap, click or press a key to restart"
+
+	# Carry the money and the survivors over to the next fight.
+	GameState.money = money
+	GameState.troops = []
+	for u in player_army.units:
+		GameState.troops.append(u.unit_type)
+	if won:
+		GameState.fights_won += 1
+
+	var cheapest := 1000000
+	for type_id: String in Unit.TYPES:
+		cheapest = mini(cheapest, Unit.TYPES[type_id]["cost"])
+	if GameState.troops.is_empty() and money < cheapest:
+		# Wiped out and can't afford a single soldier: start a new run.
+		GameState.reset()
+		message.text = "Game over! Tap, click or press a key to start again"
+	elif won:
+		message.text = "Victory! You have $%d. Tap, click or press a key to return to the shop" % money
+	else:
+		message.text = "Defeat! You have $%d. Tap, click or press a key to return to the shop" % money
 
 func _draw() -> void:
 	draw_rect(get_viewport_rect(), PLAIN_COLOR)
