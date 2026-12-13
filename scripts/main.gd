@@ -25,7 +25,7 @@ var _touches := {}               # finger index -> screen position, for pinch / 
 var _gesture_mid := Vector2.ZERO
 var _gesture_dist := 0.0
 var money_label: Label
-var shop_scroll: ScrollContainer
+var shop_holder: Control
 var roster_box: VFlowContainer
 var fullscreen_button: Button
 
@@ -133,10 +133,10 @@ func _ready() -> void:
 	_update_roster_label()
 	var centre := CenterContainer.new()
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shop_scroll = ScrollContainer.new()   # scrolls when the screen is too short for the whole shop
-	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	shop_scroll.add_child(shop)
-	centre.add_child(shop_scroll)
+	shop_holder = Control.new()   # the shop is scaled down inside this when the screen is small
+	shop_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shop_holder.add_child(shop)
+	centre.add_child(shop_holder)
 	layer.add_child(centre)
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_layout_ui()
@@ -321,9 +321,14 @@ func _layout_ui() -> void:
 	_apply_ui_scale()
 	var size := get_viewport_rect().size
 	roster_box.size = Vector2(600, maxf(120.0, size.y - roster_box.position.y - BUTTON_BAR_HEIGHT))
-	if shop_scroll != null:
+	if shop_holder != null and is_instance_valid(shop):
+		# Use more columns on wide screens, then shrink the shop to fit whatever is left.
+		shop.set_columns_for(size)
+		shop.reset_size()
 		var wanted := shop.get_combined_minimum_size()
-		shop_scroll.custom_minimum_size = Vector2(minf(wanted.x, size.x - 16.0), minf(wanted.y, size.y - 16.0))
+		var fit := minf(1.0, minf((size.y - 16.0) / wanted.y, (size.x - 16.0) / wanted.x))
+		shop.scale = Vector2.ONE * fit
+		shop_holder.custom_minimum_size = wanted * fit
 	message.size = Vector2(size.x, 100)
 	fullscreen_button.position = Vector2(size.x - 150.0 - 16.0, 12.0)
 	bar.position = Vector2(16, size.y - BUTTON_BAR_HEIGHT + 14.0)

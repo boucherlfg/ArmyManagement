@@ -9,6 +9,7 @@ signal deployed(purchases: Dictionary)
 signal changed(purchases: Dictionary)
 
 const TILE_SIZE := 136.0
+var _grid: GridContainer
 const COLUMNS := 5
 
 var money := 0
@@ -38,18 +39,18 @@ func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	_money_label = _label("", 26, Color.WHITE)
 	box.add_child(_money_label)
 
-	var grid := GridContainer.new()
-	grid.columns = COLUMNS
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	box.add_child(grid)
+	_grid = GridContainer.new()
+	_grid.columns = COLUMNS
+	_grid.add_theme_constant_override("h_separation", 12)
+	_grid.add_theme_constant_override("v_separation", 12)
+	box.add_child(_grid)
 
 	for type_id: String in Unit.TYPES:
 		var stats: Dictionary = Unit.TYPES[type_id]
 		if stats.get("hidden", false):
 			continue   # not for sale
 		counts[type_id] = 0
-		_add_tile(grid, type_id, stats)
+		_add_tile(_grid, type_id, stats)
 
 	_deploy_button = Button.new()
 	_deploy_button.text = "Deploy troops"
@@ -111,6 +112,14 @@ func _add_tile(grid: GridContainer, type_id: String, stats: Dictionary) -> void:
 	owned_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(owned_label)
 	_tiles[type_id] = {"button": tile, "owned": owned_label}
+
+# Wider screens get more columns (so fewer rows and a shorter shop).
+func set_columns_for(screen: Vector2) -> void:
+	if _grid == null:
+		return
+	var tiles := _grid.get_child_count()
+	var fit := int((screen.x - 80.0) / (TILE_SIZE + 12.0))
+	_grid.columns = clampi(fit, COLUMNS, maxi(COLUMNS, tiles))
 
 func spent() -> int:
 	var total := 0
