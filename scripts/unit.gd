@@ -99,6 +99,8 @@ var faction: Faction = Faction.PLAYER
 var unit_type: String = "militia"
 var base_type: String = "militia"   # what it was bought as (stays the same if it dismounts)
 var health: int = 10
+var max_health: int = 10
+var _health_mult := 1.0       # enemy armies get tougher soldiers at higher levels
 var alive := true
 var army: Army          # set by Army when spawning
 
@@ -134,11 +136,13 @@ var _weapon: Sprite2D
 const ACCEL := 220.0
 const WINDUP_TIME := 0.3
 
-func setup(p_faction: Faction, p_type: String = "militia") -> void:
+func setup(p_faction: Faction, p_type: String = "militia", health_mult: float = 1.0) -> void:
 	faction = p_faction
 	unit_type = p_type
 	base_type = p_type
-	health = TYPES[p_type]["health"]
+	_health_mult = health_mult
+	max_health = roundi(TYPES[p_type]["health"] * health_mult)
+	health = max_health
 	_speed_mul = randf_range(0.8, 1.2)
 	_cooldown_mul = randf_range(0.85, 1.25)
 	_phase = randf() * TAU
@@ -348,7 +352,8 @@ func _separation() -> Vector2:
 # The mount is lost: carry on the fight as infantry, with fresh (reduced) health.
 func _dismount() -> void:
 	unit_type = TYPES[unit_type]["dismounts_into"]
-	health = TYPES[unit_type]["health"]
+	max_health = roundi(TYPES[unit_type]["health"] * _health_mult)
+	health = max_health
 	_velocity = Vector2.ZERO
 	_windup = -1.0
 	_heading = NAN
@@ -381,9 +386,8 @@ func _draw() -> void:
 	if selected:
 		draw_arc(Vector2.ZERO, r + 5.0, 0.0, TAU, 32, Color("8dff8d"), 3.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var max_hp: int = TYPES[unit_type]["health"]
-	if health < max_hp:
+	if health < max_health:
 		var w := r * 2.0
 		var top := -_sprite_height - 8.0
 		draw_rect(Rect2(-r, top, w, 4), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(-r, top, w * float(health) / max_hp, 4), Color("5fd35f"))
+		draw_rect(Rect2(-r, top, w * float(health) / max_health, 4), Color("5fd35f"))

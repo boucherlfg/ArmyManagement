@@ -18,7 +18,7 @@ func _init() -> void:
 #   cavalry  - split into two squads on the flanks, ready to ride around
 #   archers  - a block behind the militia, shooting over their heads
 # `unit_types` lists one entry per soldier; units are created in that order.
-func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array, spacing: float) -> void:
+func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array, spacing: float, health_mult: float = 1.0) -> void:
 	faction = p_faction
 	var side := facing.orthogonal()
 
@@ -61,7 +61,7 @@ func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array
 		unit.army = self
 		unit.slot = unit.position
 		add_child(unit)
-		unit.setup(faction, t)
+		unit.setup(faction, t, health_mult)
 		units.append(unit)
 
 # A filled rectangle of `count` spots, `files` wide, centred on lateral position

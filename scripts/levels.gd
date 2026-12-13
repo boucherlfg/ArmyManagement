@@ -1,20 +1,27 @@
 class_name Levels
-## The enemy armies, one per level. Each entry is {unit type: count}. Levels past
-## the end of the table keep growing.
+## The enemy armies, one per level. Difficulty is meant to outpace what the
+## player can earn, so two things grow with the level:
+##   - the number of soldiers (about 45% more each level, starting from 5)
+##   - the health of every enemy soldier (+10% per level)
+## Higher levels also mix in archers and, from the fourth army, cavalry.
 
-const TABLE := [
-	{"militia": 5},
-	{"militia": 6, "archer": 2},
-	{"militia": 10, "archer": 4},
-	{"militia": 14, "archer": 8, "cavalry": 4},
-	{"militia": 18, "archer": 12, "cavalry": 8},
-]
+const BASE_COUNT := 5.0
+const COUNT_GROWTH := 1.45
+const HEALTH_PER_LEVEL := 0.10
+
+static func total_soldiers(level: int) -> int:
+	return roundi(BASE_COUNT * pow(COUNT_GROWTH, level))
+
+static func health_multiplier(level: int) -> float:
+	return 1.0 + HEALTH_PER_LEVEL * level
 
 static func composition(level: int) -> Dictionary:
-	if level < TABLE.size():
-		return TABLE[level]
-	var extra := level - TABLE.size() + 1
-	return {"militia": 18 + 5 * extra, "archer": 12 + 4 * extra, "cavalry": 8 + 3 * extra}
+	var total := total_soldiers(level)
+	var archer_share := 0.0 if level < 1 else minf(0.30, 0.15 + 0.05 * level)
+	var cavalry_share := 0.0 if level < 3 else minf(0.25, 0.08 + 0.03 * level)
+	var archers := roundi(total * archer_share)
+	var cavalry := roundi(total * cavalry_share)
+	return {"militia": total - archers - cavalry, "archer": archers, "cavalry": cavalry}
 
 # One entry per soldier, front-line types first.
 static func roster(level: int) -> Array:
@@ -31,4 +38,7 @@ static func describe(level: int) -> String:
 	for type_id: String in Unit.TYPES:
 		if comp.get(type_id, 0) > 0:
 			parts.append("%d %s" % [comp[type_id], Unit.TYPES[type_id]["name"]])
-	return ", ".join(parts)
+	var text := ", ".join(parts)
+	if level > 0:
+		text += " (+%d%% health)" % roundi(HEALTH_PER_LEVEL * level * 100.0)
+	return text

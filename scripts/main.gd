@@ -57,7 +57,7 @@ func _ready() -> void:
 	# The player's army starts empty: it is bought in the shop first.
 	var enemy_types := Levels.roster(GameState.level)
 	player_army = _make_army("PlayerArmy", Unit.Faction.PLAYER, Vector2(centre_x, size.y / 2.0 + 90.0), Vector2.UP, [])
-	computer_army = _make_army("ComputerArmy", Unit.Faction.COMPUTER, Vector2(centre_x, size.y / 2.0 - 90.0), Vector2.DOWN, enemy_types)
+	computer_army = _make_army("ComputerArmy", Unit.Faction.COMPUTER, Vector2(centre_x, size.y / 2.0 - 90.0), Vector2.DOWN, enemy_types, Levels.health_multiplier(GameState.level))
 	player_army.enemy = computer_army
 	computer_army.enemy = player_army
 	player_army.defeated.connect(_on_defeated)
@@ -209,12 +209,12 @@ func _add_button(parent: Control, text: String, callback: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
-func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2, types: Array) -> Army:
+func _make_army(army_name: String, faction: Unit.Faction, front: Vector2, facing: Vector2, types: Array, health_mult: float = 1.0) -> Army:
 	var army := Army.new()
 	army.name = army_name
 	army.position = front
 	add_child(army)
-	army.spawn_formation(faction, facing, types, SPACING)
+	army.spawn_formation(faction, facing, types, SPACING, health_mult)
 	return army
 
 func _unhandled_input(event: InputEvent) -> void:
