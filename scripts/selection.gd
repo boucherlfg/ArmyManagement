@@ -5,6 +5,7 @@ extends Node2D
 ##                     click empty ground to deselect (Ctrl/Cmd adds to selection)
 ##   MULTI             click units to add / remove them, drag a box to add to the selection
 ##   MOVE              click anywhere to send the selected units there
+## On a touch screen, tapping empty ground also moves the selection.
 ## On desktop, right click always moves and Ctrl/Cmd + A selects everyone.
 ## Moving keeps the squad's formation shape.
 
@@ -19,6 +20,8 @@ var allowed_area := Rect2()
 var _selected: Array[Unit] = []
 var _dragging := false
 var mode := Mode.SELECT
+var suppressed := false   # true while a two-finger camera gesture is in progress
+var _touch := false       # the current press came from a finger
 var can_move := true   # false once the battle starts: units can no longer be ordered around
 var _drag_start := Vector2.ZERO
 var _drag_now := Vector2.ZERO
@@ -30,12 +33,17 @@ func _init() -> void:
 func _additive() -> bool:
 	return Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
 
+func cancel_drag() -> void:
+	_dragging = false
+	queue_redraw()
+
 func _unhandled_input(event: InputEvent) -> void:
-	if army == null:
+	if army == null or suppressed:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
+				_touch = event.device == InputEvent.DEVICE_ID_EMULATION
 				# Double click a unit: select every unit of its type.
 				if event.double_click and mode != Mode.MOVE:
 					var hit := _unit_at(get_global_mouse_position())
@@ -98,7 +106,9 @@ func _finish_drag(end: Vector2) -> void:
 	if _drag_start.distance_to(end) < DRAG_THRESHOLD:
 		var best := _unit_at(end)
 		if best == null:
-			if not add:
+			if _touch and mode == Mode.SELECT:
+				_issue_move(end)       # on a phone, tapping the ground moves the selection
+			elif not add:
 				_set_selection([])     # click on empty ground deselects
 			return
 		if add and _selected.has(best):

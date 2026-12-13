@@ -21,11 +21,14 @@ const ZOOM_MAX := 3.0
 const ZOOM_STEP := 1.12
 var camera: Camera2D
 var _panning := false
+var _touches := {}               # finger index -> screen position, for pinch / two-finger pan
+var _gesture_mid := Vector2.ZERO
+var _gesture_dist := 0.0
 var money_label: Label
 var roster_box: VBoxContainer
 var fullscreen_button: Button
 
-const HELP_TOUCH := "Tap or drag to select. Use Multiselect to pick several,\nMove to send them somewhere. Then Start battle"
+const HELP_TOUCH := "Tap or drag to select, tap the ground to move. Two fingers: pinch to zoom, drag to pan.\nMultiselect adds to the selection. Then Start battle"
 const HELP_MOUSE := "Click / drag to select (Ctrl adds). Right-click to move.\nOr use the buttons below. Space starts the battle"
 const FORMATION_PATH := "user://formation.json"  # persists between runs (browser storage on the web)
 const BUTTON_BAR_HEIGHT := 90.0  # bottom strip reserved for the on-screen buttons
@@ -106,6 +109,7 @@ func _ready() -> void:
 	move_button.toggle_mode = true
 	multi_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MULTI, on, move_button))
 	move_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MOVE, on, multi_button))
+	_add_button(bar, "Clear", func(): selection.clear_selection())
 	start_button = _add_button(bar, "Start battle", _start_battle)
 	# Fullscreen toggle, top right.
 	fullscreen_button = Button.new()
@@ -217,6 +221,32 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # Returns true if the event was a camera control.
 func _handle_camera(event: InputEvent) -> bool:
+	# Touch: pinch to zoom and drag with two fingers to pan.
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+		if _touches.size() >= 2:
+			selection.suppressed = true   # a camera gesture, not a selection
+			selection.cancel_drag()
+			_reset_gesture()
+		elif _touches.is_empty():
+			selection.suppressed = false
+		return false
+	if event is InputEventScreenDrag:
+		_touches[event.index] = event.position
+		if _touches.size() == 2:
+			var points: Array = _touches.values()
+			var mid: Vector2 = (points[0] + points[1]) / 2.0
+			var dist: float = points[0].distance_to(points[1])
+			camera.position -= (mid - _gesture_mid) / camera.zoom.x
+			if _gesture_dist > 1.0 and dist > 1.0:
+				_zoom_at(mid, dist / _gesture_dist)
+			_gesture_mid = mid
+			_gesture_dist = dist
+			return true
+		return false
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_MIDDLE:
 			_panning = event.pressed
@@ -229,6 +259,11 @@ func _handle_camera(event: InputEvent) -> bool:
 		camera.position -= event.relative / camera.zoom.x
 		return true
 	return false
+
+func _reset_gesture() -> void:
+	var points: Array = _touches.values()
+	_gesture_mid = (points[0] + points[1]) / 2.0
+	_gesture_dist = points[0].distance_to(points[1])
 
 # Zoom while keeping the world point under `screen_pos` where it is.
 func _zoom_at(screen_pos: Vector2, factor: float) -> void:
