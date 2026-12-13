@@ -25,7 +25,8 @@ const TYPES := {
 		"accel": 420.0,        # quick to get going and to turn
 		"reach": 44.0,
 		"attack_cooldown": 1.4,
-		"hit_and_run": true,   # charge in, strike once, ride off, come back
+		"hit_and_run": true,   # rides through its target and loops back for another pass
+		"turn_rate": 2.2,      # radians/second at most: a horse can't turn on the spot
 	},
 	"archer": {
 		"name": "Archer",
@@ -96,7 +97,7 @@ var _swing_dir := Vector2.DOWN  # direction of the current attack
 var _hurt_flash := 0.0
 var _time := 0.0
 var _was_fighting := false
-var _retreat_time := 0.0     # hit-and-run units: > 0 while riding away after a strike
+var _heading := NAN          # hit-and-run units: the direction they are galloping in (radians)
 
 var selected := false
 var slot := Vector2.ZERO     # place in the army's original formation (used to re-form it)
@@ -190,7 +191,7 @@ func order_move(dest: Vector2) -> void:
 	has_order = true
 	_order_pos = dest
 	_windup = -1.0
-	_retreat_time = 0.0
+	_heading = NAN
 	_target = null
 	var stats: Dictionary = TYPES[unit_type]
 	_order_timeout = global_position.distance_to(dest) / (stats["speed"] * 0.7) + 3.0
@@ -252,11 +253,19 @@ func _process(delta: float) -> void:
 	var accel: float = stats.get("accel", ACCEL)
 	var hit_and_run: bool = stats.get("hit_and_run", false)
 
-	if hit_and_run and _retreat_time > 0.0:
-		# Riding away after a strike, curving a little so it doesn't back off in a line.
-		_retreat_time -= delta
-		var away := (-dir).rotated(sin(_time * 3.0 + _phase) * 0.35)
-		_velocity = _velocity.move_toward(away * stats["speed"] * _speed_mul, accel * delta)
+	if hit_and_run:
+		# Cavalry gallop at their target with a limited turning rate. After a
+		# strike they carry on straight and have to swing round in a wide loop
+		# before they can charge again.
+		if is_nan(_heading):
+			_heading = dir.angle()
+		if dist <= stats["reach"] and _cooldown <= 0.0:
+			_swing_dir = dir
+			_strike(stats)
+		var max_turn: float = stats.get("turn_rate", 2.2) * delta
+		_heading += clampf(angle_difference(_heading, dir.angle()), -max_turn, max_turn)
+		var gallop := Vector2.from_angle(_heading) * stats["speed"] * _speed_mul
+		_velocity = _velocity.move_toward(gallop, accel * delta)
 	# Swing in progress: strike lands when the wind-up finishes.
 	elif _windup >= 0.0:
 		_windup -= delta
@@ -265,19 +274,10 @@ func _process(delta: float) -> void:
 			_strike(stats)
 		_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
 	elif dist <= stats["reach"]:
-		if hit_and_run:
-			# Strike on the move, then ride off. Too soon for another blow: back off.
-			if _cooldown <= 0.0:
-				_swing_dir = dir
-				_strike(stats)
-				_retreat_time = randf_range(0.9, 1.4)
-			else:
-				_retreat_time = 0.35
-		else:
-			_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
-			if _cooldown <= 0.0:
-				_windup = WINDUP_TIME * randf_range(0.8, 1.3)
-				_swing_dir = dir
+		_velocity = _velocity.move_toward(Vector2.ZERO, ACCEL * 2.0 * delta)
+		if _cooldown <= 0.0:
+			_windup = WINDUP_TIME * randf_range(0.8, 1.3)
+			_swing_dir = dir
 	else:
 		# Advance with a slight weaving so the line isn't a rigid march.
 		var weave := dir.rotated(sin(_time * 2.3 + _phase) * 0.18)
