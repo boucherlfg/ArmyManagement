@@ -91,7 +91,7 @@ func _ready() -> void:
 	layer.add_child(roster_label)
 	player_army.unit_died.connect(func(_u): _update_roster_label())
 	_update_money_label()
-	message.text = "Army %d: %s\nSpend your money on troops" % [GameState.level + 1, Levels.describe(GameState.level)]
+	message.text = "Army %d: %s  -  spend your money on troops" % [GameState.level + 1, Levels.describe(GameState.level)]
 
 	# On-screen buttons so everything is playable on a phone.
 	bar = HBoxContainer.new()
@@ -107,6 +107,7 @@ func _ready() -> void:
 	multi_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MULTI, on, move_button))
 	move_button.toggled.connect(func(on: bool): _set_click_mode(Selection.Mode.MOVE, on, multi_button))
 	start_button = _add_button(bar, "Start battle", _start_battle)
+	get_viewport().size_changed.connect(_layout_ui)  # the screen shape can change (e.g. rotating a phone)
 	bar.visible = false  # shown once the troops are deployed
 
 	shop = Shop.new()
@@ -251,6 +252,16 @@ func _start_battle() -> void:
 	computer_army.fighting = true
 	message.text = "Battle!"
 	start_button.disabled = true
+
+# Keeps the HUD pinned to the screen edges when the visible area changes shape.
+func _layout_ui() -> void:
+	var size := get_viewport_rect().size
+	message.size = Vector2(size.x, 100)
+	bar.position = Vector2(16, size.y - BUTTON_BAR_HEIGHT + 14.0)
+	bar.size = Vector2(size.x - 32.0, 62.0)
+	if result_bar != null:
+		result_bar.position = bar.position
+		result_bar.size = bar.size
 
 # Lists what the player owns. In the shop it includes what was just bought; in
 # battle it shows survivors out of the total, e.g. "Militia: 5/8".
