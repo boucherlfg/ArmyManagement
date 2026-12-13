@@ -11,13 +11,15 @@ extends Node2D
 
 enum Mode { SELECT, MULTI, MOVE }
 
-const CLICK_RADIUS := 28.0
+const CLICK_RADIUS := 44.0        # screen pixels, mouse
+const TOUCH_RADIUS := 80.0        # screen pixels, finger: bigger, since fingers are less precise
 const DRAG_THRESHOLD := 6.0
 const FORMATION_SPACING := 42.0
 var army: Army
 ## Area the player may send units to (set by Main: the player's half of the field).
 var allowed_area := Rect2()
 var _selected: Array[Unit] = []
+var _marked: Unit          # the enemy the selection is focusing on
 var _dragging := false
 var mode := Mode.SELECT
 var suppressed := false   # true while a two-finger camera gesture is in progress
@@ -87,15 +89,34 @@ func select_type(unit_type: String, add: bool = false) -> void:
 				picked.append(u)
 	_set_selection(picked)
 
-func _unit_at(point: Vector2) -> Unit:
+# The nearest soldier to a world point, within a generous radius (it scales with
+# the camera zoom, so it stays the same size on screen).
+func _unit_at(point: Vector2, include_enemies: bool = false) -> Unit:
+	var cam := get_viewport().get_camera_2d()
+	var zoom := cam.zoom.x if cam != null else 1.0
 	var best: Unit = null
-	var best_d := CLICK_RADIUS
-	for u in army.units:
+	var best_d := (TOUCH_RADIUS if _touch else CLICK_RADIUS) / zoom
+	var pool: Array[Unit] = army.units.duplicate()
+	if include_enemies and army.enemy != null:
+		pool.append_array(army.enemy.units)
+	for u in pool:
 		var d := u.body_center().distance_to(point)
 		if d < best_d:
 			best_d = d
 			best = u
 	return best
+
+# Sends the selected units after one enemy soldier, until it dies or they get a move order.
+func _focus_enemy(enemy: Unit) -> void:
+	var units := _live_selection()
+	if units.is_empty():
+		return
+	if _marked != null and is_instance_valid(_marked):
+		_marked.set_marked(false)
+	_marked = enemy
+	enemy.set_marked(true)
+	for u in units:
+		u.focus_target = enemy
 
 func _finish_drag(end: Vector2) -> void:
 	if mode == Mode.MOVE:
@@ -105,7 +126,10 @@ func _finish_drag(end: Vector2) -> void:
 	var add := mode == Mode.MULTI or _additive()
 	var picked: Array[Unit] = []
 	if _drag_start.distance_to(end) < DRAG_THRESHOLD:
-		var best := _unit_at(end)
+		var best := _unit_at(end, true)
+		if best != null and best.army != army:
+			_focus_enemy(best)         # tapping an enemy: the selected units go for it
+			return
 		if best == null:
 			if _touch and mode == Mode.SELECT:
 				_issue_move(end)       # on a phone, tapping the ground moves the selection

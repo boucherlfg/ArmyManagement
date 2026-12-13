@@ -324,6 +324,8 @@ var _time := 0.0
 var _was_fighting := false
 var _circle: RitualCircle     # cultist: the summoning circle it chants in
 var _chanting := false
+var focus_target: Unit        # an enemy the player told this unit to attack
+var marked := false           # shown with a target ring: the player's units are focusing on it
 var _corpse: Corpse           # necromancer: the corpse it is heading for
 var _heading := NAN          # hit-and-run units: the direction they are galloping in (radians)
 
@@ -484,6 +486,10 @@ func heal(amount: int) -> void:
 func _speed_factor() -> float:
 	return _speed_mul * (BUFF_MOVE if _buffed else 1.0)
 
+func set_marked(value: bool) -> void:
+	marked = value
+	queue_redraw()
+
 func set_selected(value: bool) -> void:
 	if selected != value:
 		selected = value
@@ -500,6 +506,7 @@ func order_move(dest: Vector2) -> void:
 	_windup = -1.0
 	_heading = NAN
 	_target = null
+	focus_target = null   # a move order cancels the focus
 	var stats: Dictionary = TYPES[unit_type]
 	_order_timeout = global_position.distance_to(dest) / (stats["speed"] * 0.7) + 3.0
 
@@ -562,8 +569,12 @@ func _process(delta: float) -> void:
 		return
 
 	# Stick with a target for a while rather than flipping every frame.
+	if focus_target != null and (not is_instance_valid(focus_target) or not focus_target.alive):
+		focus_target = null
 	_retarget_in -= delta
-	if _target == null or not is_instance_valid(_target) or not _target.alive or _retarget_in <= 0.0:
+	if focus_target != null:
+		_target = focus_target
+	elif _target == null or not is_instance_valid(_target) or not _target.alive or _retarget_in <= 0.0:
 		_target = army.enemy.nearest_to(global_position)
 		_retarget_in = randf_range(1.0, 2.5)
 	if _target == null:
@@ -842,6 +853,8 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.25))
 	if selected:
 		draw_arc(Vector2.ZERO, r + 5.0, 0.0, TAU, 32, Color("8dff8d"), 3.0)
+	if marked:
+		draw_arc(Vector2.ZERO, r + 7.0, 0.0, TAU, 32, Color(1.0, 0.25, 0.2), 3.0)
 	if _buffed:
 		draw_arc(Vector2.ZERO, r + 2.0, 0.0, TAU, 28, Color(1.0, 0.85, 0.3, 0.85), 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
