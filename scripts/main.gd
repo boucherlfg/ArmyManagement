@@ -34,6 +34,7 @@ const BUTTON_BAR_HEIGHT := 90.0  # bottom strip reserved for the on-screen butto
 
 var selection: Selection
 var start_button: Button
+var mode_button: Button   # placement phase: switches between selecting units and moving them
 
 func _ready() -> void:
 	y_sort_enabled = true  # soldiers nearer the bottom of the screen draw in front
@@ -119,6 +120,14 @@ func _ready() -> void:
 	fullscreen_button.add_theme_font_size_override("font_size", 20)
 	fullscreen_button.pressed.connect(_toggle_fullscreen)
 	layer.add_child(fullscreen_button)
+	mode_button = Button.new()
+	mode_button.focus_mode = Control.FOCUS_NONE
+	mode_button.custom_minimum_size = Vector2(190, 62)
+	mode_button.add_theme_font_size_override("font_size", 22)
+	mode_button.pressed.connect(_toggle_mode)
+	mode_button.visible = false
+	layer.add_child(mode_button)
+	_update_mode_button()
 	_layout_ui()
 	get_viewport().size_changed.connect(_layout_ui)  # the screen shape can change (e.g. rotating a phone)
 	bar.visible = false  # shown once the troops are deployed
@@ -173,6 +182,7 @@ func _on_shop_deployed(purchases: Dictionary) -> void:
 	_load_formation()  # same-sized army as last time: put it back where it stood
 	shop.get_parent().queue_free()
 	bar.visible = true
+	mode_button.visible = true   # only while placing troops
 	deployed = true
 	queue_redraw()   # show the deployment zone
 	_update_roster_label()
@@ -355,6 +365,8 @@ func _start_battle() -> void:
 	computer_army.fighting = true
 	message.text = ""
 	start_button.disabled = true
+	mode_button.visible = false
+	selection.mode = Selection.Mode.SELECT
 
 func _toggle_fullscreen() -> void:
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -373,6 +385,16 @@ func _apply_ui_scale() -> void:
 	if not is_equal_approx(get_window().content_scale_factor, factor):
 		get_window().content_scale_factor = factor
 
+# Select: click units to select them. Move: click anywhere to send the selection there.
+func _toggle_mode() -> void:
+	selection.mode = Selection.Mode.SELECT if selection.mode == Selection.Mode.MOVE else Selection.Mode.MOVE
+	_update_mode_button()
+
+func _update_mode_button() -> void:
+	var moving := selection.mode == Selection.Mode.MOVE
+	mode_button.text = "Mode: Move" if moving else "Mode: Select"
+	mode_button.modulate = Color("ffe066") if moving else Color.WHITE
+
 func _layout_ui() -> void:
 	_apply_ui_scale()
 	var size := get_viewport_rect().size
@@ -389,6 +411,7 @@ func _layout_ui() -> void:
 	fullscreen_button.position = Vector2(size.x - 150.0 - 16.0, 12.0)
 	bar.position = Vector2(16, size.y - BUTTON_BAR_HEIGHT + 14.0)
 	bar.size = Vector2(size.x - 32.0, 62.0)
+	mode_button.position = bar.position
 	if result_bar != null:
 		result_bar.position = bar.position
 		result_bar.size = bar.size
