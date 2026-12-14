@@ -45,8 +45,9 @@ func _process(delta: float) -> void:
 	global_position += step
 	_travelled += step.length()
 	if enemy != null:
-		for u in enemy.units:
-			if not u.alive:
+		# Only soldiers near the arrow can be hit (their bodies sit ~22px above their feet).
+		for u: Unit in UnitGrid.near(enemy, global_position + Vector2(0, 22), 30.0):
+			if not u.alive or u.army != enemy:
 				continue
 			var reach: float = Unit.TYPES[u.unit_type]["radius"] + HIT_MARGIN
 			if u.body_center().distance_to(global_position) <= reach:

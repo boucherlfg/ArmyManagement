@@ -685,14 +685,13 @@ func _strike(stats: Dictionary) -> void:
 func _separation() -> Vector2:
 	var min_dist: float = TYPES[unit_type]["radius"] * 2.0
 	var push := Vector2.ZERO
-	for a: Army in [army, army.enemy]:
-		for other: Unit in a.units:
-			if other == self or not other.alive:
-				continue
-			var d: Vector2 = global_position - other.global_position
-			var l: float = d.length()
-			if l > 0.001 and l < min_dist:
-				push += d / l * (min_dist - l) / min_dist
+	for other: Unit in UnitGrid.near(army, global_position, min_dist):   # only the neighbours
+		if other == self or not other.alive:
+			continue
+		var d: Vector2 = global_position - other.global_position
+		var l: float = d.length()
+		if l > 0.001 and l < min_dist:
+			push += d / l * (min_dist - l) / min_dist
 	return push
 
 # The body stays on the battlefield (a necromancer can raise it).
