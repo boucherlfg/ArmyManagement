@@ -130,6 +130,7 @@ func _ready() -> void:
 	shop.setup(money, owned)
 	shop.deployed.connect(_on_shop_deployed)
 	shop.changed.connect(_on_shop_changed)
+	shop.reset_requested.connect(_on_reset_army)
 	_update_roster_label()
 	var centre := CenterContainer.new()
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,6 +141,17 @@ func _ready() -> void:
 	layer.add_child(centre)
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_layout_ui()
+
+# Sells the whole army back at full price and restarts the shop with an empty roster.
+func _on_reset_army() -> void:
+	var refund := 0
+	for t: String in GameState.troops:
+		refund += Unit.TYPES[t]["cost"]
+	GameState.money += refund
+	GameState.troops = []
+	if FileAccess.file_exists(FORMATION_PATH):
+		DirAccess.remove_absolute(FORMATION_PATH)   # the saved formation belonged to the old army
+	get_tree().reload_current_scene()
 
 # Live feedback while buying: the money and the roster update with every purchase.
 func _on_shop_changed(counts: Dictionary) -> void:

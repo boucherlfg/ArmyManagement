@@ -7,6 +7,7 @@ extends PanelContainer
 
 signal deployed(purchases: Dictionary)
 signal changed(purchases: Dictionary)
+signal reset_requested   # sell the whole army back for its full price
 
 const TILE_SIZE := 136.0
 var _grid: GridContainer
@@ -19,6 +20,8 @@ var _tiles: Dictionary = {}       # unit type -> {button, owned_label}
 var _money_label: Label
 var _deploy_button: Button
 var _undo_button: Button
+var _reset_button: Button
+var _reset_armed := false   # the first press only asks "are you sure?"
 var _history: Array[String] = []   # purchases made this visit, newest last
 
 func setup(p_money: int, p_owned: Dictionary = {}) -> void:
@@ -42,6 +45,15 @@ func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	var title_label := _label("Shop", 36, Color("ffe066"))
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_label)
+	_reset_button = Button.new()
+	_reset_button.text = "Reset army"
+	_reset_button.tooltip_text = "Sell every soldier back for its full price"
+	_reset_button.focus_mode = Control.FOCUS_NONE
+	_reset_button.custom_minimum_size = Vector2(0, 60)
+	_reset_button.add_theme_font_size_override("font_size", 20)
+	_reset_button.disabled = owned.is_empty()
+	_reset_button.pressed.connect(_on_reset_pressed)
+	header.add_child(_reset_button)
 	_undo_button = Button.new()
 	_undo_button.icon = load("res://assets/icons/undo.png")
 	_undo_button.expand_icon = true
@@ -153,6 +165,17 @@ func _buy(type_id: String) -> void:
 	_history.append(type_id)
 	_refresh()
 	changed.emit(counts.duplicate())
+
+func _on_reset_pressed() -> void:
+	if _reset_armed:
+		reset_requested.emit()
+		return
+	_reset_armed = true
+	_reset_button.text = "Sure? Tap again"
+	await get_tree().create_timer(3.0).timeout
+	if is_instance_valid(_reset_button):
+		_reset_armed = false
+		_reset_button.text = "Reset army"
 
 # Takes back the most recent purchase of this visit (repeat to take back more).
 func _undo() -> void:
