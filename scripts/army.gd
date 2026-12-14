@@ -21,8 +21,8 @@ func _init() -> void:
 #   militia        - a block behind them (or at the front if there is no heavy infantry)
 #   pikemen        - split onto both sides of the line, with cavalry beyond them
 #   cavalry        - squads on the outer flanks, ready to ride around
-#   support/ranged - flag bearers, priests, archers, mages and necromancers, each a
-#                    block behind the infantry (archers shoot over their heads)
+#   support/ranged - flag bearers, priests, archers, mages, necromancers and cultists:
+#                    small squads side by side in a band behind the infantry
 #   catapults      - furthest back, with extra room between them
 # `unit_types` lists one entry per soldier; units are created in that order.
 func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array, spacing: float, health_mult: float = 1.0) -> void:
@@ -65,15 +65,29 @@ func spawn_formation(p_faction: Unit.Faction, facing: Vector2, unit_types: Array
 		spots[wing_type] = list
 		wing_edge += wing_files * spacing + spacing
 
-	# Support and ranged squads sit behind the infantry, one block each.
+	# Support and ranged squads sit in one band behind the infantry, side by side
+	# (not stacked), so the whole army stays shallow and close to the front line.
+	var band: Array = []   # [type, count, files]
+	var band_width := 0.0
 	for back_type: String in ["bearer", "priest", "archer", "mage", "necromancer", "cultist"]:
 		var n := int(counts.get(back_type, 0))
 		if n == 0:
 			continue
-		var files := clampi(ceili(sqrt(n * 3.0)), 1, 16)
-		var start := depth + (spacing if depth > 0.0 else 0.0)
-		spots[back_type] = _block(n, files, 0.0, start, spacing)
-		depth = start + ceili(float(n) / files) * spacing
+		var files := clampi(ceili(sqrt(n * 1.5)), 1, 6)
+		band.append([back_type, n, files])
+		band_width += files * spacing
+	band_width += maxf(0.0, band.size() - 1) * spacing   # a gap between squads
+	var band_start := depth + (spacing if depth > 0.0 else 0.0)
+	var band_depth := 0.0
+	var cursor := -band_width / 2.0
+	for entry: Array in band:
+		var files: int = entry[2]
+		var centre := cursor + files * spacing / 2.0
+		spots[entry[0]] = _block(entry[1], files, centre, band_start, spacing)
+		band_depth = maxf(band_depth, ceili(float(entry[1]) / files) * spacing)
+		cursor += files * spacing + spacing
+	if not band.is_empty():
+		depth = band_start + band_depth
 
 	var catapults := int(counts.get("catapult", 0))
 	if catapults > 0:

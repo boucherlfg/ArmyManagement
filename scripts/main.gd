@@ -174,6 +174,7 @@ func _on_shop_deployed(purchases: Dictionary) -> void:
 	shop.get_parent().queue_free()
 	bar.visible = true
 	deployed = true
+	queue_redraw()   # show the deployment zone
 	_update_roster_label()
 	message.text = ""
 
@@ -221,19 +222,27 @@ func _load_formation() -> void:
 			placed.append(u.global_position)
 		else:
 			recruits.append(u)
-	# New recruits keep their default spot unless a veteran is standing there.
+	# New recruits join their own kind (or, failing that, the army as a whole) and take
+	# the nearest free place, so they never end up far from the rest.
+	var offsets: Array[Vector2] = []
+	for col in range(-8, 9):
+		for row in range(-8, 9):
+			offsets.append(Vector2(col, row) * SPACING)
+	offsets.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.length_squared() < q.length_squared())
 	for u in recruits:
-		var home := u.global_position
-		var spot := home
-		var found := false
-		for row in 14:
-			for col in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]:
-				var candidate: Vector2 = (home + Vector2(col, row) * SPACING).clamp(area.position, area.end)
-				if _is_free(candidate, placed):
-					spot = candidate
-					found = true
-					break
-			if found:
+		var anchor := u.global_position   # its default spot, if nobody was saved
+		var mates: Array = saved.get(u.unit_type, [])
+		var pool: Array = mates if not mates.is_empty() else placed
+		if not pool.is_empty():
+			anchor = Vector2.ZERO
+			for p: Vector2 in pool:
+				anchor += p
+			anchor /= pool.size()
+		var spot := anchor.clamp(area.position, area.end)
+		for off in offsets:
+			var candidate: Vector2 = (anchor + off).clamp(area.position, area.end)
+			if _is_free(candidate, placed):
+				spot = candidate
 				break
 		u.global_position = spot
 		placed.append(spot)
@@ -336,6 +345,7 @@ func _start_battle() -> void:
 	if not deployed or battle_started or battle_over:
 		return
 	battle_started = true
+	queue_redraw()   # the zone overlay goes away
 	_update_roster_label()
 	# Orders stay possible during the fight, and now reach the enemy's half too.
 	selection.allowed_area = Rect2(-FIELD_LIMIT, -FIELD_LIMIT, FIELD_LIMIT * 2.0, FIELD_LIMIT * 2.0)
@@ -481,6 +491,15 @@ func _on_defeated(army: Army) -> void:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
+	if deployed and not battle_started and not battle_over:
+		# Placement phase: make the player's zone obvious, and the enemy's off limits.
+		draw_rect(Rect2(-4000.0, size.y / 2.0, 8000.0, 4000.0), Color(0.3, 1.0, 0.4, 0.10))
+		draw_rect(Rect2(-4000.0, size.y / 2.0 - 4000.0, 8000.0, 4000.0), Color(1.0, 0.25, 0.2, 0.10))
+		draw_line(Vector2(-4000.0, size.y / 2.0), Vector2(4000.0, size.y / 2.0), Color(1, 1, 1, 0.9), 4.0)
+		var font := ThemeDB.fallback_font
+		var label_pos := Vector2(size.x / 2.0 - 150.0, size.y / 2.0 + 34.0)
+		draw_string(font, label_pos + Vector2(1, 2), "Your deployment zone", HORIZONTAL_ALIGNMENT_CENTER, 300.0, 26, Color(0, 0, 0, 0.6))
+		draw_string(font, label_pos, "Your deployment zone", HORIZONTAL_ALIGNMENT_CENTER, 300.0, 26, Color(0.85, 1.0, 0.85, 0.95))
 	# Dashed midline marking the edge of the player's half, running far past the screen.
 	var x := -4000.0
 	while x < 4000.0:
