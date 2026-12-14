@@ -353,7 +353,7 @@ const BUFF_ATTACK_SPEED := 1.25
 const BUFF_MOVE := 1.1
 const BURN_TICK := 1.0
 const FIRE_SPREAD_RANGE := 50.0     # how close a comrade must stand to catch fire
-const FIRE_SPREAD_CHANCE := 0.2     # per burning neighbour, per second
+const FIRE_SPREAD_CHANCE := 0.06    # per burning neighbour, per second
 const FIRE_SPREAD_DURATION := 3.0   # shorter than a direct fireball hit
 
 func setup(p_faction: Faction, p_type: String = "militia", health_mult: float = 1.0) -> void:
