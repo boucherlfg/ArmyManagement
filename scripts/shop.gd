@@ -196,6 +196,10 @@ func _buy(type_id: String) -> void:
 	_refresh()
 	changed.emit(counts.duplicate())
 
+# What a click on the money display gives: $10 per unit of the buy toggle, $10,000 on MAX.
+func money_click_amount() -> int:
+	return 10000 if _buy_amount < 0 else 10 * _buy_amount
+
 func add_money(amount: int) -> void:
 	money += amount
 	_refresh()

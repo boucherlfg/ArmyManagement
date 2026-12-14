@@ -90,10 +90,10 @@ func _ready() -> void:
 	money_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	money_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(money_label)
-	# Clicking the money display gives $10.
+	# In the shop, clicking the money display gives free money.
 	money_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	money_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	money_label.tooltip_text = "Click for +$10"
+	money_label.tooltip_text = "Shop: click for free money (scaled by x1 / x10 / x100 / MAX)"
 	money_label.gui_input.connect(_on_money_input)
 
 	# The armies the player owns, under the money.
@@ -160,12 +160,12 @@ func _ready() -> void:
 
 func _on_money_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		money += 10
+		if deployed or not is_instance_valid(shop):
+			return   # only works while shopping
+		var amount: int = shop.money_click_amount()   # $10, scaled by the x1 / x10 / x100 / MAX toggle
+		money += amount
 		GameState.money = money
-		if not deployed and is_instance_valid(shop):
-			shop.add_money(10)   # also refreshes the shop and (through `changed`) the label
-		else:
-			_update_money_label()
+		shop.add_money(amount)   # also refreshes the shop and (through `changed`) the label
 
 # Import / export of armies as text codes.
 func _open_army_dialog() -> void:
