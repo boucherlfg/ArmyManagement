@@ -22,7 +22,8 @@ var _deploy_button: Button
 var _undo_button: Button
 var _reset_button: Button
 var _reset_armed := false   # the first press only asks "are you sure?"
-var _history: Array[String] = []   # purchases made this visit, newest last
+var _history: Array = []   # purchases made this visit, newest last: [type, how many]
+var _buy_amount := 1       # units per press; -1 means as many as affordable
 
 func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	money = p_money
@@ -68,6 +69,24 @@ func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	box.add_child(header)
 	_money_label = _label("", 26, Color.WHITE)
 	box.add_child(_money_label)
+
+	# How many one press buys: 1, 10, 100, or as many as the money allows.
+	var amounts := HBoxContainer.new()
+	amounts.add_theme_constant_override("separation", 8)
+	var group := ButtonGroup.new()
+	for option: Array in [["x1", 1], ["x10", 10], ["x100", 100], ["MAX", -1]]:
+		var b := Button.new()
+		b.text = option[0]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = option[1] == _buy_amount
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(88, 46)
+		b.add_theme_font_size_override("font_size", 22)
+		var amount: int = option[1]
+		b.pressed.connect(func(): _buy_amount = amount)
+		amounts.add_child(b)
+	box.add_child(amounts)
 
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
@@ -159,10 +178,13 @@ func spent() -> int:
 	return total
 
 func _buy(type_id: String) -> void:
-	if spent() + Unit.TYPES[type_id]["cost"] > money:
+	var cost: int = Unit.TYPES[type_id]["cost"]
+	var affordable := (money - spent()) / cost
+	var n := affordable if _buy_amount < 0 else mini(_buy_amount, affordable)
+	if n <= 0:
 		return
-	counts[type_id] += 1
-	_history.append(type_id)
+	counts[type_id] += n
+	_history.append([type_id, n])
 	_refresh()
 	changed.emit(counts.duplicate())
 
@@ -186,7 +208,8 @@ func _on_reset_pressed() -> void:
 func _undo() -> void:
 	if _history.is_empty():
 		return
-	counts[_history.pop_back()] -= 1
+	var last: Array = _history.pop_back()   # takes back the whole last press
+	counts[last[0]] -= last[1]
 	_refresh()
 	changed.emit(counts.duplicate())
 
