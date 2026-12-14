@@ -339,11 +339,9 @@ var _buffed := false         # standing inside a flag bearer's aura
 var _burn_time := 0.0        # seconds left on fire
 var _burn_tick := 0.0
 var _burn_drawn := false
-var _fx: Node2D              # flames etc., drawn on top of the sprites
-var _visuals: Node2D
+var _fx: UnitFx               # flames / chant glow: borrowed from a shared pool only while needed
+var _visuals: Sprite2D        # the whole soldier, baked into one sprite
 var _sprite_height := 48.0   # on-screen height of the sprite, for the health bar
-var _clothes: Sprite2D
-var _weapon: Sprite2D
 
 const ACCEL := 220.0
 const WINDUP_TIME := 0.3
@@ -370,53 +368,21 @@ func setup(p_faction: Faction, p_type: String = "militia", health_mult: float = 
 	_cooldown = randf() * TYPES[p_type]["attack_cooldown"]
 	if TYPES[p_type].has("aura_radius") and army:
 		army.bearers.append(self)
-	_fx = Node2D.new()
-	_fx.z_index = 2
-	add_child(_fx)
-	_fx.draw.connect(_draw_fx)
 	_build_sprites()
 	queue_redraw()
 
 func _build_sprites() -> void:
-	var paths: Dictionary = SPRITES[unit_type]
-	_visuals = Node2D.new()
+	# One sprite per soldier: the layers are baked together (per type and side) and shared.
+	var baked := UnitSprites.get_baked(unit_type, faction)
+	_visuals = Sprite2D.new()
+	_visuals.texture = baked["texture"]
+	_visuals.centered = false
+	_visuals.offset = -(baked["origin"] as Vector2)   # the feet sit at the node's origin
+	_visuals.scale = Vector2.ONE * SPRITE_SCALE
 	_visuals.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # keep pixel art crisp
+	_sprite_height = baked["height"] * SPRITE_SCALE
 	add_child(_visuals)
-
-	# Layers, back to front. All are 16x24 front-view images with the feet on
-	# the bottom edge; the unit's position is where it stands.
-	_add_layer(paths["legs"])
-
-	# The weapon is held in the right hand, so it goes behind the hand/body layer.
-	# (Siege engines have none.)
-	_weapon = null
-	if paths.has("weapon"):
-		_weapon = Sprite2D.new()
-		_weapon.texture = load(paths["weapon"])
-		_weapon.centered = false
-		_weapon.offset = paths["weapon_pivot"]   # pivot at the grip
-		_weapon.position = paths.get("weapon_pos", Vector2(13.0, -29.0))  # the right hand
-		_weapon.scale = Vector2.ONE * SPRITE_SCALE
-		_visuals.add_child(_weapon)
-
-	_clothes = _add_layer(paths["clothes"])
-	_clothes.modulate = FACTION_COLORS[faction].darkened(paths.get("clothes_shade", 0.0))  # faction colouring
-	_add_layer(paths["body"])
-	# Optional tinted overlays drawn over the body (archer hood, heavy shield).
-	for overlay in ["hood", "shield", "hat", "flag"]:
-		if paths.has(overlay):
-			var layer_sprite := _add_layer(paths[overlay])
-			layer_sprite.modulate = FACTION_COLORS[faction].darkened(0.1 + paths.get("clothes_shade", 0.0))
 	_update_visuals()
-
-func _add_layer(path: String) -> Sprite2D:
-	var sprite := Sprite2D.new()
-	sprite.texture = load(path)
-	sprite.offset = Vector2(0, -sprite.texture.get_height() / 2.0)  # feet at the node's origin
-	_sprite_height = sprite.texture.get_height() * SPRITE_SCALE
-	sprite.scale = Vector2.ONE * SPRITE_SCALE
-	_visuals.add_child(sprite)
-	return sprite
 
 func _update_visuals() -> void:
 	# Little hop while walking.
@@ -426,13 +392,11 @@ func _update_visuals() -> void:
 	if TYPES[unit_type].get("ranged", false):
 		# Archers recoil a little as they loose an arrow.
 		_visuals.position = -_swing_dir * _lunge * 3.0 + Vector2(0, bob)
-		if _weapon:
-			_weapon.rotation = 0.0
+		_visuals.rotation = 0.0
 	else:
 		# Lunge toward the target and point the spear at it.
 		_visuals.position = _swing_dir * _lunge * 7.0 + Vector2(0, bob)
-		if _weapon:
-			_weapon.rotation = lerp_angle(0.0, _swing_dir.angle() + PI / 2.0, _lunge)
+		_visuals.rotation = clampf(_swing_dir.x, -1.0, 1.0) * _lunge * 0.18   # lean into the blow
 	# Brief white flash when hit.
 	_visuals.modulate = Color(1.8, 1.8, 1.8) if _hurt_flash > 0.0 else Color.WHITE
 
@@ -467,7 +431,6 @@ func _update_burn(delta: float) -> void:
 			_spread_fire()
 	elif _burn_drawn:
 		_burn_drawn = false   # the fire just went out
-	_fx.queue_redraw()
 
 # Each tick, flames may jump to comrades standing close by.
 func _spread_fire() -> void:
@@ -531,12 +494,11 @@ func _process(delta: float) -> void:
 	_lunge = maxf(0.0, _lunge - delta * 5.0)
 	_update_visuals()
 	_update_buff()
-	if _chanting or _burn_time > 0.0:
-		_fx.queue_redraw()
 	if _burn_time > 0.0 or _burn_drawn:
 		_update_burn(delta)
 		if not alive:
 			return
+	_sync_fx()
 	if has_order:
 		_follow_order(delta)
 		return
@@ -703,6 +665,7 @@ func _leave_corpse() -> void:
 	corpse.rotation = PI / 2.0 if randf() < 0.5 else -PI / 2.0   # lying on its side
 	_visuals.modulate = Color.WHITE
 	_visuals.position = Vector2.ZERO
+	_visuals.rotation = 0.0
 	_visuals.reparent(corpse, false)   # keep the local transform, so it rotates with the corpse
 	corpse.settle()
 	queue_free()
@@ -789,9 +752,7 @@ func _ritual_ai(delta: float, stats: Dictionary) -> void:
 	position += _velocity * delta
 
 func set_chanting(value: bool) -> void:
-	if _chanting != value:
-		_chanting = value
-		_fx.queue_redraw()
+	_chanting = value   # the effect node is borrowed in _sync_fx
 
 # Consumed by a finished ritual: no corpse is left.
 func sacrifice() -> void:
@@ -799,6 +760,7 @@ func sacrifice() -> void:
 		return
 	alive = false
 	selected = false
+	_release_fx()
 	army.on_unit_died(self)
 	queue_free()
 
@@ -837,6 +799,7 @@ func take_damage(amount: int, from_dir: Vector2 = Vector2.ZERO) -> void:
 	elif health <= 0:
 		alive = false
 		selected = false
+		_release_fx()
 		army.on_unit_died(self)
 		if TYPES[unit_type].get("no_corpse", false):
 			queue_free()
@@ -867,12 +830,28 @@ func _draw() -> void:
 		draw_rect(Rect2(-r, top, w * float(health) / max_health, 4), Color("5fd35f"))
 
 # Flames over a burning unit.
-func _draw_fx() -> void:
+# The effect node is only held while the soldier is burning or chanting.
+func _sync_fx() -> void:
+	var needed := _chanting or _burn_time > 0.0
+	if needed and _fx == null:
+		_fx = UnitFx.acquire(self)
+	elif not needed and _fx != null:
+		_release_fx()
+	if _fx != null:
+		_fx.queue_redraw()
+
+func _release_fx() -> void:
+	if _fx != null:
+		UnitFx.release(_fx)
+		_fx = null
+
+# Draws this soldier's flames / chant glow onto `canvas` (a pooled UnitFx node).
+func draw_effects(canvas: CanvasItem) -> void:
 	if _chanting:
 		# Pulsing red glow while chanting.
 		var pulse := 0.5 + 0.5 * sin(_time * 5.0 + _phase)
-		_fx.draw_arc(Vector2(0, -20), 14.0 + 4.0 * pulse, 0.0, TAU, 20, Color(1.0, 0.2, 0.25, 0.35 + 0.3 * pulse), 2.0)
-		_fx.draw_circle(Vector2(0, -56), 2.0 + pulse * 1.5, Color(1.0, 0.3, 0.3, 0.8))
+		canvas.draw_arc(Vector2(0, -20), 14.0 + 4.0 * pulse, 0.0, TAU, 20, Color(1.0, 0.2, 0.25, 0.35 + 0.3 * pulse), 2.0)
+		canvas.draw_circle(Vector2(0, -56), 2.0 + pulse * 1.5, Color(1.0, 0.3, 0.3, 0.8))
 	if _burn_time <= 0.0:
 		return
 	for i in 5:
@@ -880,5 +859,5 @@ func _draw_fx() -> void:
 		var x := (i - 2) * 7.0 + sin(phase) * 2.0
 		var base_y := -14.0 - (i % 2) * 14.0
 		var h := 16.0 + 6.0 * sin(phase * 1.3)
-		_fx.draw_colored_polygon(PackedVector2Array([Vector2(x - 6, base_y), Vector2(x, base_y - h), Vector2(x + 6, base_y)]), Color(1.0, 0.42, 0.08, 0.85))
-		_fx.draw_colored_polygon(PackedVector2Array([Vector2(x - 3, base_y), Vector2(x, base_y - h * 0.6), Vector2(x + 3, base_y)]), Color(1.0, 0.85, 0.3, 0.9))
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(x - 6, base_y), Vector2(x, base_y - h), Vector2(x + 6, base_y)]), Color(1.0, 0.42, 0.08, 0.85))
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(x - 3, base_y), Vector2(x, base_y - h * 0.6), Vector2(x + 3, base_y)]), Color(1.0, 0.85, 0.3, 0.9))
