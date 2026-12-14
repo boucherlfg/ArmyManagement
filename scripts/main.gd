@@ -89,6 +89,11 @@ func _ready() -> void:
 	money_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	money_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(money_label)
+	# Clicking the money display gives $10.
+	money_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	money_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	money_label.tooltip_text = "Click for +$10"
+	money_label.gui_input.connect(_on_money_input)
 
 	# The armies the player owns, under the money.
 	roster_box = VFlowContainer.new()
@@ -150,6 +155,15 @@ func _ready() -> void:
 	layer.add_child(centre)
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_layout_ui()
+
+func _on_money_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		money += 10
+		GameState.money = money
+		if not deployed and is_instance_valid(shop):
+			shop.add_money(10)   # also refreshes the shop and (through `changed`) the label
+		else:
+			_update_money_label()
 
 # Sells the whole army back at full price and restarts the shop with an empty roster.
 func _on_reset_army() -> void:

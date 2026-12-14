@@ -166,6 +166,11 @@ func _buy(type_id: String) -> void:
 	_refresh()
 	changed.emit(counts.duplicate())
 
+func add_money(amount: int) -> void:
+	money += amount
+	_refresh()
+	changed.emit(counts.duplicate())
+
 func _on_reset_pressed() -> void:
 	if _reset_armed:
 		reset_requested.emit()
