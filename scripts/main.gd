@@ -26,7 +26,7 @@ var _gesture_mid := Vector2.ZERO
 var _gesture_dist := 0.0
 var money_label: Label
 var shop_holder: Control
-var roster_box: VFlowContainer
+var roster_box: HFlowContainer
 var fullscreen_button: Button
 
 const FORMATION_PATH := "user://formation.json"  # persists between runs (browser storage on the web)
@@ -97,12 +97,12 @@ func _ready() -> void:
 	money_label.gui_input.connect(_on_money_input)
 
 	# The armies the player owns, under the money.
-	roster_box = VFlowContainer.new()
+	roster_box = HFlowContainer.new()
 	roster_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	roster_box.position = Vector2(16, 52)
-	roster_box.add_theme_constant_override("v_separation", 6)
-	roster_box.add_theme_constant_override("h_separation", 6)
-	roster_box.size = Vector2(600, 520)   # a full list wraps into a second column
+	roster_box.add_theme_constant_override("v_separation", 4)
+	roster_box.add_theme_constant_override("h_separation", 4)
+	roster_box.size = Vector2(600, 100)   # small chips in a strip along the top; wraps to more rows if needed
 	layer.add_child(roster_box)
 	player_army.unit_died.connect(func(_u): _update_roster_label())
 	_update_money_label()
@@ -461,7 +461,7 @@ func _update_mode_button() -> void:
 func _layout_ui() -> void:
 	_apply_ui_scale()
 	var size := get_viewport_rect().size
-	roster_box.size = Vector2(600, maxf(120.0, size.y - roster_box.position.y - BUTTON_BAR_HEIGHT))
+	roster_box.size = Vector2(maxf(200.0, size.x - 32.0), 100.0)
 	if shop_holder != null and is_instance_valid(shop):
 		# Use more columns on wide screens, then shrink the shop to fit whatever is left.
 		shop.set_columns_for(size)
@@ -485,10 +485,10 @@ func _roster_style(fill: Color, border: Color) -> StyleBoxFlat:
 	style.border_color = border
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(8)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 4
-	style.content_margin_bottom = 4
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
 	return style
 
 # Lists what the player owns. In the shop it includes what was just bought; in
@@ -520,10 +520,10 @@ func _update_roster_label(pending: Dictionary = {}) -> void:
 		line.focus_mode = Control.FOCUS_NONE
 		line.disabled = not deployed
 		line.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		line.custom_minimum_size = Vector2(124, 52)
+		line.custom_minimum_size = Vector2(84, 40)
 		line.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		line.add_theme_font_size_override("font_size", 24)
-		line.add_theme_constant_override("icon_max_width", 48)
+		line.add_theme_font_size_override("font_size", 20)
+		line.add_theme_constant_override("icon_max_width", 30)
 		line.add_theme_stylebox_override("normal", _roster_style(Color(0.06, 0.08, 0.1, 0.78), Color(1, 1, 1, 0.55)))
 		line.add_theme_stylebox_override("hover", _roster_style(Color(0.2, 0.18, 0.05, 0.9), Color("ffe066")))
 		line.add_theme_stylebox_override("pressed", _roster_style(Color("ffe066"), Color.WHITE))

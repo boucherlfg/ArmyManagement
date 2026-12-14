@@ -18,8 +18,8 @@ var _time := 0.0
 func _init() -> void:
 	z_index = -1   # on the ground, under the soldiers
 
-func has_room() -> bool:
-	return members.size() < MAX_MEMBERS
+func has_room(cap: int = MAX_MEMBERS) -> bool:
+	return members.size() < mini(cap, MAX_MEMBERS)
 
 func join(unit: Unit) -> void:
 	if not members.has(unit):

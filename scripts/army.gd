@@ -119,13 +119,21 @@ func _block(count: int, files: int, centre_x: float, front_y: float, spacing: fl
 		out.append(Vector2(centre_x + (col - (in_row - 1) / 2.0) * spacing, front_y + row * spacing))
 	return out
 
-# The circle a cultist should join: the nearest one with room, else a new one
-# started behind the line, clear of the others.
+# The circle a cultist should join. Cultists are split evenly into as few circles
+# as possible (9 cultists make 5 + 4, never 8 + 1), and a cultist always joins an
+# existing circle with room before a new one is started.
 func circle_for(unit: Unit) -> RitualCircle:
+	var cultists: Array[Unit] = []
+	for u in units:
+		if u.alive and u.unit_type == "cultist":
+			cultists.append(u)
+	var group_count := maxi(1, ceili(float(cultists.size()) / RitualCircle.MAX_MEMBERS))
+	var cap := ceili(float(cultists.size()) / group_count)
+
 	var best: RitualCircle = null
-	var best_d := 450.0
+	var best_d := INF
 	for c in circles:
-		if is_instance_valid(c) and c.has_room():
+		if is_instance_valid(c) and c.has_room(cap):
 			var d := unit.global_position.distance_to(c.global_position)
 			if d < best_d:
 				best_d = d
@@ -133,7 +141,18 @@ func circle_for(unit: Unit) -> RitualCircle:
 	if best == null:
 		best = RitualCircle.new()
 		best.army = self
-		var pos := unit.global_position
+		# Start it in the middle of the cultists who haven't joined a circle yet.
+		var pos := Vector2.ZERO
+		var n := 0
+		for u in cultists:
+			var joined := false
+			for c in circles:
+				if is_instance_valid(c) and c.members.has(u):
+					joined = true
+			if not joined:
+				pos += u.global_position
+				n += 1
+		pos = pos / n if n > 0 else unit.global_position
 		for attempt in 12:
 			var clear := true
 			for c in circles:
