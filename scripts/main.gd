@@ -34,6 +34,7 @@ const BUTTON_BAR_HEIGHT := 90.0  # bottom strip reserved for the on-screen butto
 
 var selection: Selection
 var start_button: Button
+var army_dialog: ArmyDialog
 var mode_button: Button   # placement phase: switches between selecting units and moving them
 
 func _ready() -> void:
@@ -54,7 +55,7 @@ func _ready() -> void:
 
 	# Player army at the bottom, facing up. Computer army at the top, facing down.
 	# The player's army starts empty: it is bought in the shop first.
-	var enemy_types := Levels.roster(GameState.level)
+	var enemy_types: Array = GameState.enemy_override if not GameState.enemy_override.is_empty() else Levels.roster(GameState.level)
 	player_army = _make_army("PlayerArmy", Unit.Faction.PLAYER, Vector2(centre_x, size.y / 2.0 + 90.0), Vector2.UP, [])
 	computer_army = _make_army("ComputerArmy", Unit.Faction.COMPUTER, Vector2(centre_x, size.y / 2.0 - 90.0), Vector2.DOWN, enemy_types, Levels.health_multiplier(GameState.level))
 	player_army.enemy = computer_army
@@ -145,6 +146,7 @@ func _ready() -> void:
 	shop.deployed.connect(_on_shop_deployed)
 	shop.changed.connect(_on_shop_changed)
 	shop.reset_requested.connect(_on_reset_army)
+	shop.armies_requested.connect(_open_army_dialog)
 	_update_roster_label()
 	var centre := CenterContainer.new()
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -164,6 +166,53 @@ func _on_money_input(event: InputEvent) -> void:
 			shop.add_money(10)   # also refreshes the shop and (through `changed`) the label
 		else:
 			_update_money_label()
+
+# Import / export of armies as text codes.
+func _open_army_dialog() -> void:
+	if army_dialog != null and is_instance_valid(army_dialog):
+		return
+	var current: Array = GameState.troops.duplicate()
+	for t: String in shop.counts:
+		for i in shop.counts[t]:
+			current.append(t)   # include what is picked in the shop but not yet deployed
+	army_dialog = ArmyDialog.new()
+	army_dialog.setup(ArmyCode.encode(current))
+	army_dialog.import_player.connect(_import_player_army)
+	army_dialog.import_enemy.connect(_import_enemy_army)
+	army_dialog.clear_enemy.connect(_set_enemy_army.bind([]))
+	army_dialog.closed.connect(func(): army_dialog.queue_free())
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(army_dialog)
+	army_dialog.tree_exited.connect(func(): holder.queue_free())
+	var layer: Node = bar.get_parent()   # the UI layer
+	layer.add_child(holder)
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+# Replaces the player's whole roster (free) and restarts the shop with it.
+func _import_player_army(types: Array) -> void:
+	var order := Unit.TYPES.keys()
+	types.sort_custom(func(a, b): return order.find(a) < order.find(b))
+	GameState.troops = types.duplicate()
+	if FileAccess.file_exists(FORMATION_PATH):
+		DirAccess.remove_absolute(FORMATION_PATH)
+	get_tree().reload_current_scene()
+
+func _import_enemy_army(types: Array) -> void:
+	_set_enemy_army(types)
+
+# Swaps the enemy's soldiers in place; an empty list goes back to the level's own army.
+func _set_enemy_army(types: Array) -> void:
+	GameState.enemy_override = types.duplicate()
+	var level_army := types.is_empty()
+	if level_army:
+		types = Levels.roster(GameState.level)
+	for u in computer_army.units.duplicate():
+		u.queue_free()
+	computer_army.units.clear()
+	computer_army.bearers.clear()
+	var health_mult := Levels.health_multiplier(GameState.level) if level_army else 1.0
+	computer_army.spawn_formation(Unit.Faction.COMPUTER, Vector2.DOWN, types, SPACING, health_mult)
 
 # Sells the whole army back at full price and restarts the shop with an empty roster.
 func _on_reset_army() -> void:
@@ -512,6 +561,7 @@ func _on_defeated(army: Army) -> void:
 		message.text = "Victory!"
 		_add_button(result_bar, "Next army", func():
 			GameState.level += 1
+			GameState.enemy_override = []   # an imported enemy only lasts for its own fight
 			get_tree().reload_current_scene())
 		_add_button(result_bar, "Replay this army", func(): get_tree().reload_current_scene())
 	else:

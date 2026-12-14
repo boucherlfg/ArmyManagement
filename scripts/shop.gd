@@ -7,6 +7,7 @@ extends PanelContainer
 
 signal deployed(purchases: Dictionary)
 signal changed(purchases: Dictionary)
+signal armies_requested   # open the import / export dialog
 signal reset_requested   # sell the whole army back for its full price
 
 const TILE_SIZE := 136.0
@@ -46,6 +47,13 @@ func setup(p_money: int, p_owned: Dictionary = {}) -> void:
 	var title_label := _label("Shop", 36, Color("ffe066"))
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_label)
+	var armies_button := Button.new()
+	armies_button.text = "Import / Export"
+	armies_button.focus_mode = Control.FOCUS_NONE
+	armies_button.custom_minimum_size = Vector2(0, 60)
+	armies_button.add_theme_font_size_override("font_size", 20)
+	armies_button.pressed.connect(func(): armies_requested.emit())
+	header.add_child(armies_button)
 	_reset_button = Button.new()
 	_reset_button.text = "Reset army"
 	_reset_button.tooltip_text = "Sell every soldier back for its full price"
