@@ -140,7 +140,10 @@ const TYPES := {
 		"attack": 6,
 		"radius": 18.0,
 		"speed": 24.0,
-		"reach": 400.0,        # outranges everything
+		"reach": 320.0,        # fires at targets this close
+		"max_range": 340.0,    # a stone never lands further than this from the catapult
+		"inaccuracy": 0.18,    # scatter radius as a fraction of the distance (plus a base of 25px)
+		"burn_multiplier": 3,  # wooden: burning does triple damage
 		"attack_cooldown": 3.2,
 		"ranged": true,
 		"projectile": "boulder",
@@ -425,7 +428,7 @@ func _update_burn(delta: float) -> void:
 		_burn_tick -= delta
 		if _burn_tick <= 0.0:
 			_burn_tick = BURN_TICK
-			take_damage(1)
+			take_damage(TYPES[unit_type].get("burn_multiplier", 1))
 			if not alive:
 				return
 			_spread_fire()
@@ -593,7 +596,15 @@ func _strike(stats: Dictionary) -> void:
 			var start := global_position + Vector2(0, -28)
 			if stats.get("projectile", "arrow") == "boulder":
 				# Lobbed stone: lands on the predicted spot and bursts.
-				var aim_point := Arrow.predict(start, _target.global_position, _target._velocity, Boulder.SPEED)
+				# It's aimed at where the target is NOW (no leading), and it scatters, so
+				# moving or spread-out targets are often missed. The stone never homes.
+				var aim_point: Vector2 = _target.global_position
+				var scatter: float = 25.0 + global_position.distance_to(aim_point) * stats.get("inaccuracy", 0.18)
+				aim_point += Vector2.from_angle(randf() * TAU) * scatter * sqrt(randf())
+				var from_catapult := aim_point - global_position
+				var max_range: float = stats.get("max_range", INF)
+				if from_catapult.length() > max_range:
+					aim_point = global_position + from_catapult.normalized() * max_range
 				_swing_dir = (aim_point - start).normalized()
 				var boulder := Boulder.new()
 				boulder.destination = aim_point
