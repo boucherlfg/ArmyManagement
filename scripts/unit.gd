@@ -147,7 +147,7 @@ const TYPES := {
 		"attack_cooldown": 3.2,
 		"ranged": true,
 		"projectile": "boulder",
-		"splash": 50.0,        # radius of the blast
+		"splash": 90.0,        # radius of the blast
 		"no_corpse": true,     # a wrecked engine, not a body
 	},
 	# Not sold in the shop: summoned by a completed ritual.
