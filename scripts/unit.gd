@@ -140,8 +140,8 @@ const TYPES := {
 		"attack": 6,
 		"radius": 18.0,
 		"speed": 24.0,
-		"reach": 320.0,        # fires at targets this close
-		"max_range": 340.0,    # a stone never lands further than this from the catapult
+		"reach": 400.0,        # fires at targets this close
+		"max_range": 420.0,    # a stone never lands further than this from the catapult
 		"inaccuracy": 0.18,    # scatter radius as a fraction of the distance (plus a base of 25px)
 		"burn_multiplier": 3,  # wooden: burning does triple damage
 		"attack_cooldown": 3.2,
